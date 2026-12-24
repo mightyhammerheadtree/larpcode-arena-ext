@@ -199,3 +199,34 @@ test("web UI transport (no git): page serves, /api/run executes an allowlisted t
     proc.kill("SIGKILL")
   }
 })
+
+test("git transport: one workDir serves multiple repos without cross-talk", async () => {
+  const { gitPass } = await import("../src/git-transport.mjs")
+  const dir = tmp()
+  const workDir = path.join(dir, "shared-work")
+  const seedRemote = (name, id) => {
+    const remote = path.join(dir, `${name}.git`)
+    git(["init", "--bare", "-b", "main", remote], dir)
+    const seed = path.join(dir, `seed-${name}`)
+    git(["clone", remote, seed], dir)
+    git(["checkout", "--orphan", "arena/tasks"], seed)
+    fs.mkdirSync(path.join(seed, ".arena", "tasks"), { recursive: true })
+    fs.writeFileSync(path.join(seed, ".arena", "tasks", `${id}.json`), JSON.stringify({ ...sampleTask(), id }))
+    git(["add", "-A"], seed)
+    git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "task"], seed)
+    git(["push", "origin", "HEAD:refs/heads/arena/tasks"], seed)
+    return remote
+  }
+  const r1 = seedRemote("one", "build-one")
+  const r2 = seedRemote("two", "build-two")
+  const base = { workDir, runsDir: path.join(workDir, "runs"), allowExec: true, allowlist: [["node", "build.mjs"]], log: () => {} }
+  await gitPass({ ...base, repo: r1 })
+  await gitPass({ ...base, repo: r2 })
+  // Each remote got only its own result (no wrong-remote push from a shared clone)
+  const tree1 = git(["--git-dir", r1, "ls-tree", "-r", "--name-only", "arena/results"], dir)
+  const tree2 = git(["--git-dir", r2, "ls-tree", "-r", "--name-only", "arena/results"], dir)
+  assert.match(tree1, /build-one\/artifacts\/dist\/out\.txt/)
+  assert.doesNotMatch(tree1, /build-two/)
+  assert.match(tree2, /build-two\/artifacts\/dist\/out\.txt/)
+  assert.doesNotMatch(tree2, /build-one/)
+})

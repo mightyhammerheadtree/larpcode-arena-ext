@@ -9,7 +9,7 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
-import { executeTask, serializeResult, renderResultMd, parseTaskJson } from "./core.mjs"
+import { executeTask, serializeResult, renderResultMd, parseTaskJson, sha256 } from "./core.mjs"
 
 export function git(args, { cwd, input, env } = {}) {
   const r = spawnSync("git", args, {
@@ -32,6 +32,11 @@ function gitOk(args, opts) {
   } catch {
     return false
   }
+}
+
+/** One clone per repo (keyed by remote) so a single workDir can serve many projects. */
+export function cloneDirFor(workDir, repo) {
+  return path.join(workDir, `clone-${sha256(Buffer.from(String(repo))).slice(0, 12)}`)
 }
 
 function ensureClone(dir, repo) {
@@ -74,7 +79,7 @@ function normalize(opts) {
 export async function gitPass(rawOpts) {
   const opts = normalize(rawOpts)
   const { log } = opts
-  const repoDir = ensureClone(path.join(opts.workDir, "clone"), opts.repo)
+  const repoDir = ensureClone(cloneDirFor(opts.workDir, opts.repo), opts.repo)
   const tasksRef = `origin/${opts.tasksBranch}`
   const resultsRef = `origin/${opts.resultsBranch}`
   if (!gitOk(["rev-parse", "--verify", "--quiet", tasksRef], { cwd: repoDir })) {
@@ -161,7 +166,7 @@ function pushResult(repoDir, opts, result) {
 /** List tasks on the tasks branch with done/pending state. */
 export async function gitStatusList(rawOpts) {
   const opts = normalize(rawOpts)
-  const repoDir = ensureClone(path.join(opts.workDir, "clone"), opts.repo)
+  const repoDir = ensureClone(cloneDirFor(opts.workDir, opts.repo), opts.repo)
   const tasksRef = `origin/${opts.tasksBranch}`
   const resultsRef = `origin/${opts.resultsBranch}`
   const done = new Set(listTree(repoDir, resultsRef, ".arena/results").map((p) => p.split("/")[2]).filter(Boolean))

@@ -136,6 +136,32 @@ on a later turn fetch `arena/results`, read `result.md`/`result.json`,
 grab artifacts (or the base64), and iterate (fix source → new task id →
 …). The loop is asynchronous by design; both sides poll.
 
+## Which repo hosts the tasks?
+
+Bundles are self-contained (source embedded), so the hosting repo is a
+routing choice, not a build input. Two patterns:
+
+- **Per-project (natural for Arena sessions).** An Arena agent session
+  cloned from project X pushes `.arena/tasks/*.json` to X's `arena/tasks`
+  branch — that session's credentials can only push to its own repo, so
+  this is the pattern that works fully automatically. LarpCode picks X up
+  via `arena_bridge_once` (repo argument, or `options.repo` as the
+  default), executes, and pushes `arena/results` back to X (needs your
+  machine's git credentials for X).
+- **Central mailbox.** One dedicated repo (e.g. this repo's `arena/tasks`)
+  carries bundles for *every* project: the Arena side pushes bundles
+  there, your machine builds whatever project the bundle describes, and
+  results/changed-files come back to the mailbox for the Arena side to
+  apply to the real project. Automatic pushing requires the Arena session
+  to be opened on the mailbox repo; from other sessions, carry the bundle
+  file manually (web-UI drop or paste into `arena_run_task`) — that path
+  is repo-independent.
+
+LarpCode does **not** auto-discover repos: it polls exactly the repos it
+is told, one `arena_bridge_once` call (or one daemon `watch` process) per
+repo. Each repo gets its own bridge clone (`clone-<hash of remote>` under
+the work dir), so alternating repos in one workDir is safe.
+
 ## Security model
 
 Read this before enabling `--allow-exec`:
