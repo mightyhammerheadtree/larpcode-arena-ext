@@ -6,7 +6,9 @@
   "license": "MIT",
   "bin": {
     "arena-bridge": "src/bridge.mjs",
-    "arena-new-task": "src/new-task.mjs"
+    "arena-new-task": "src/new-task.mjs",
+    "arena-proxy": "src/arena-proxy.mjs",
+    "arena-web": "src/arena-web.mjs"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

@@ -30,6 +30,7 @@ extension registers three tools the model can call, plus an
 | `arena_status` | bridge config (`allowExec`, allowlist) + results of previous runs on this machine |
 | `arena_run_task` | execute a task bundle here: materialize embedded files into a clean run dir, run its command (`cargo build`, `go test`, …) if allowlisted, return logs / changed files / artifact paths |
 | `arena_new_task` | package a local directory into a bundle under `.arena/tasks/<id>.json` (auto-detects cargo/go/npm builds) to send back out |
+| `arena_chat` | (optional, needs Arena session configured) ask arena.ai directly using your signed-in session — see Token mode below |
 
 Gating env vars (read per call):
 
@@ -119,9 +120,11 @@ files (UI transport).
 Zero runtime dependencies. Node ≥ 20 (22+ recommended, like larpview).
 
 ```sh
-npm test     # 14 tests: validation, allowlist, executor, plugin tools,
-             # git-transport full loop, HTTPS poll vs mock relay, web UI
+npm test     # 20 tests: validation, allowlist, executor, plugin tools,
+             # git-transport full loop, HTTPS poll vs mock relay, web UI,
+             # arena-web sign-in/chunking/401-refresh + proxy (mock arena.ai)
 node src/bridge.mjs --help
+node src/arena-web.mjs check   # token-mode session diagnostics (no secrets printed)
 node src/new-task.mjs --help   # (flags documented at top of file)
 ```
 

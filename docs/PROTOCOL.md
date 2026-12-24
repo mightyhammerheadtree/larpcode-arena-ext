@@ -136,6 +136,20 @@ on a later turn fetch `arena/results`, read `result.md`/`result.json`,
 grab artifacts (or the base64), and iterate (fix source → new task id →
 …). The loop is asynchronous by design; both sides poll.
 
+## Token mode (optional, separate from bundles)
+
+`src/arena-web.mjs` + `src/arena-proxy.mjs` optionally chat with arena.ai
+over your own signed-in web session (chunked `arena-auth-prod-v1.0/.1`
+cookies; email/password auto-sign-in to `/nextjs-api/sign-in/email` with
+401-refresh; model catalog at `/nextjs-api/model-catalog`; streaming
+`create-evaluation` with `a0:/ag:/ad:/a3:` lines). It composes with —
+never replaces — bundle transports: token mode makes LarpCode → Arena
+chat easy (the `arena_chat` tool / a loopback OpenAI-compatible provider),
+while bundles still carry Arena → your-machine execution. Credentials
+live only in env vars or a `0600` config-dir file; reCAPTCHA-gated sends
+and the lack of native tool calling are documented limits. See README
+"Optional: Arena account (cookie/token) mode".
+
 ## Security model
 
 Read this before enabling `--allow-exec`:

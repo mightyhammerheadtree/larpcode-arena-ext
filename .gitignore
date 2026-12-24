@@ -1,3 +1,8 @@
 node_modules/
 .arena-bridge/
 .arena/work/
+# token-mode secrets — never commit (sign-in also writes these 0600):
+credentials.json
+cookies.json
+**/credentials.json
+arena-profile/
