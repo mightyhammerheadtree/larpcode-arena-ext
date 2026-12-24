@@ -1,2 +1,159 @@
 # larpcode-arena-ext
-a larpcode (may with with opencode [not tested]) extension that integrates connectivity with arena.ai
+
+A LarpCode / OpenCode **extension** that connects an Arena-side agent to
+your local machine — specifically so the Arena bot can say *"compile this
+Rust for me"* and your machine says *"sure pal"*, then sends back the
+binary, the build log, and any files the build changed.
+
+It is **not** an Arena API client. The Arena API can't be used for this
+(a long story), and this extension doesn't touch arena.ai account tokens
+or session cookies either — those are fragile and asking to be rotated.
+Instead, both sides already share something that works: **files**. The
+unit of work is a self-contained *task bundle* (JSON: embedded source +
+an argv build/test command) that travels over git, an HTTPS relay you
+control, or a drag-and-drop web page — no git required on your machine
+for the latter two.
+
+```
+Arena sandbox ──task bundle (main.rs + ["cargo","build","--release"])──▶ your machine (LarpCode plugin / bridge)
+              ◀──result bundle (logs + target/release/hello binary)────  compiles, tests, runs it
+```
+
+## The extension (plugin) — start here
+
+Inside LarpCode (current builds speak the OpenCode V2 plugin API) the
+extension registers three tools the model can call, plus an
+`arena-bridge` skill:
+
+| tool | what it does |
+| --- | --- |
+| `arena_status` | bridge config (`allowExec`, allowlist) + results of previous runs on this machine |
+| `arena_run_task` | execute a task bundle here: materialize embedded files into a clean run dir, run its command (`cargo build`, `go test`, …) if allowlisted, return logs / changed files / artifact paths |
+| `arena_new_task` | package a local directory into a bundle under `.arena/tasks/<id>.json` (auto-detects cargo/go/npm builds) to send back out |
+
+Gating env vars (read per call):
+
+```sh
+ARENA_BRIDGE_ALLOW_EXEC=1
+ARENA_BRIDGE_ALLOW_COMMANDS="cargo test;cargo build;go build;go test"
+```
+
+Without `ALLOW_EXEC=1` every run reports `blocked`; a command whose argv
+doesn't match an allowlist prefix reports `rejected` and nothing executes.
+There is no shell anywhere — argv arrays only, scrubbed environment,
+timeout-killed. See [docs/PROTOCOL.md](docs/PROTOCOL.md#security-model).
+
+### Install the plugin
+
+This repo **is** the upload: it lives at
+`github.com/mightyhammerheadtree/larpcode-arena-ext` (merge the working
+branch into `main`, then install from Git — no npm publish needed).
+
+**Route 1 — install from Git (recommended).** In your global
+`~/.config/opencode/opencode.jsonc` (V2 config key is `"plugins"`, plural;
+Windows: `%USERPROFILE%\.config\opencode\opencode.jsonc`):
+
+```json
+{
+  "plugins": ["github:mightyhammerheadtree/larpcode-arena-ext#main"]
+}
+```
+
+or from a terminal: `larpcode plugin add github:mightyhammerheadtree/larpcode-arena-ext#main`
+(upstream spelling: `opencode plugin add …`). `#main` follows the branch
+(updates checked on startup / every 24h); omit it to pin the installed
+version. The root `package.json` `exports` map points the loader at
+`plugin/v2.js`, and `../src/core.mjs` resolves inside the installed clone.
+
+**Route 2 — local directory clone.** Clone this repo keeping its layout
+intact into a discovered plugins directory — global
+`~/.config/opencode/plugins/larpcode-arena-ext/` or per-project
+`<project>/.opencode/plugins/larpcode-arena-ext/` — or reference any clone
+by path/`file://…` directory in `"plugins"` (local entries must be
+*directories*, not single files). This is also how you test unmerged
+branches: clone, checkout the branch, point LarpCode at it.
+
+…then restart LarpCode and ask it: *"arena_status"*. The bundled skill and
+the three `arena_*` tools should appear. (Desktop builds also list plugins
+under Settings → Extensions → Plugins.)
+
+**Classic OpenCode (V1)** — same clone, entrypoint is `plugin/v1.js`
+(point `opencode.json`'s `plugin` array at it, or drop the repo in a
+plugins dir). *(Untested against a live classic install — the tool logic
+is shared and unit-tested; only the registration wrapper differs.)*
+
+> LarpCode loads a repo-local `.opencode/plugins/arena-ext/` shim too, so
+> opening this repo as a project dogfoods the extension — but for other
+> projects use the install above.
+
+## No LarpCode open? The standalone bridge
+
+The same executor runs headless. Three transports move bundles:
+
+```sh
+# 1) git — needs git locally. Tasks on arena/tasks, results pushed to arena/results.
+node src/bridge.mjs watch --repo https://github.com/you/your-repo.git \
+  --allow-exec --allow-command "cargo test" --allow-command "cargo build"
+
+# 2) HTTPS poll — no git needed; any tiny relay you control (see PROTOCOL).
+node src/bridge.mjs watch --poll-url https://relay.example.com \
+  --allow-exec --allow-command "go test"
+
+# 3) web UI — no git, no relay. Drag a bundle onto http://127.0.0.1:4317, download the result.
+node src/bridge.mjs ui --allow-exec --allow-command "cargo build --release"
+```
+
+(Skip `--allow-exec` and tasks come back `blocked`/stay pending — safe to
+leave running and eyeball first.)
+
+## "Compile this for me" walkthrough
+
+1. **Arena side** packages code + build into a bundle:
+   `node src/new-task.mjs --id build-hello --from-dir examples/rust-hello --detect`
+   → `.arena/tasks/build-hello.json` (`command: ["cargo","build","--release"]`,
+   `artifacts: ["target/release/*"]` auto-detected). See
+   [arena-agent/AGENTS.snippet.md](arena-agent/AGENTS.snippet.md) for the
+   instructions an Arena agent follows.
+2. Bundle travels (git push / relay POST / file drop).
+3. **Your side** executes: files land in `.arena-bridge/runs/build-hello/src`,
+   `cargo build --release` runs, stdout/stderr captured.
+4. Result goes back the same way it arrived: `status`, exit code, log
+   tails, changed files, and the compiled binary (base64 ≤10 MiB in JSON;
+   raw file on the git results branch up to 100 MiB).
+
+Runnable payloads live in [`examples/`](examples/): `rust-hello/`,
+`go-hello/`, `node-compile/` (the one used for the live demo in tests/CI
+environments without Rust/Go — same fields, command is `node build.mjs`).
+
+## Why not the official Arena API / account token?
+
+Because you said the API path can't be used here, and the other obvious
+hack — scraping the arena.ai web session — breaks constantly and puts the
+account at risk. The file-bundle design needs neither: it also works when
+the "Arena side" is any other agent/environment that can produce a JSON
+file, and when the local side is air-gapped except for a human carrying
+files (UI transport).
+
+## Development
+
+Zero runtime dependencies. Node ≥ 20 (22+ recommended, like larpview).
+
+```sh
+npm test     # 14 tests: validation, allowlist, executor, plugin tools,
+             # git-transport full loop, HTTPS poll vs mock relay, web UI,
+node src/bridge.mjs --help
+node src/new-task.mjs --help   # (flags documented at top of file)
+```
+
+Layout: `src/core.mjs` (bundles + executor, transport-free) ·
+`src/bridge.mjs` (CLI: git/poll/UI transports) · `src/new-task.mjs` ·
+`plugin/v2.js` (LarpCode) · `plugin/v1.js` (classic OpenCode) ·
+`plugin/shared.mjs` (tool logic) · `docs/PROTOCOL.md` ·
+`arena-agent/AGENTS.snippet.md` · `examples/`.
+
+**Honest status:** core, transports, and tool logic are tested end-to-end
+(including a real git push/fetch loop against a bare remote). The V2
+plugin wrapper is written against LarpCode's own published plugin API
+(`packages/plugin/src/README.md` in Tazmyan/LarpCode) but has not yet been
+loaded inside a live LarpCode desktop build — please try `arena_status`
+first thing and report what the loader says.

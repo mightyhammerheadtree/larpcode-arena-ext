@@ -1,0 +1,32 @@
+{
+  "name": "larpcode-arena-ext",
+  "version": "0.1.0",
+  "description": "Bridge between an Arena-side agent and a local LarpCode/OpenCode machine: task bundles (embedded source + build commands) travel over git, HTTPS polling, or a drag-and-drop web UI; the local machine compiles/runs them and sends back logs, changed files, and build artifacts. No Arena API key, no account token.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "arena-bridge": "src/bridge.mjs",
+    "arena-new-task": "src/new-task.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node src/bridge.mjs ui"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "opencode",
+    "larpcode",
+    "plugin",
+    "arena",
+    "bridge",
+    "mcp-alternative"
+  ],
+  "main": "./plugin/v2.js",
+  "exports": {
+    ".": "./plugin/v2.js",
+    "./server": "./plugin/v2.js",
+    "./plugin/v1": "./plugin/v1.js"
+  }
+}
