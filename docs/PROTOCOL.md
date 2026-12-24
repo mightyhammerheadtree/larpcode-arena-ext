@@ -179,6 +179,13 @@ Read this before enabling `--allow-exec`:
   `arena/tasks` on that remote can submit tasks. Use a private repo (or a
   branch only you/an agent you control can push), and treat a results
   branch as untrusted *output* until you've looked at it.
+- Allowlist entries are argv prefixes (`["cargo"]` = every cargo
+  subcommand); the wildcard entry `["*"]` (plugin option `"allowAny": true`)
+  permits any program, including binaries bundled in the task. That mode
+  is still opt-in and exec-gated, but from an untrusted tasks branch it is
+  equivalent to remote code execution — builds already run bundle code
+  (`build.rs`, scripts, codegen), so treat the allowlist as protection
+  against accidents, not against a malicious bundle source.
 - Builds may use the network when the toolchain needs it (crates.io,
   Go module proxy, npm). There is no sandbox beyond the run-dir +
   env scrub unless you run the bridge inside a container/VM yourself —

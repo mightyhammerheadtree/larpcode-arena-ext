@@ -31,7 +31,9 @@ no Arena API key and no arena.ai account token involved anywhere.
   `"allowExec": true` in `opencode.json`, or env
   `ARENA_BRIDGE_ALLOW_EXEC=1`) and the argv matches the allowlist
   (option `allowCommands`, or env `ARENA_BRIDGE_ALLOW_COMMANDS`,
-  `;`-separated argv prefixes like `cargo test;go build`). Returns
+  `;`-separated argv prefixes like `cargo test;go build`; option
+  `"allowAny": true` permits any program, including bundled binaries).
+  Returns
   status, exit code, stdout/stderr tails, changed source files, and
   artifact paths (e.g. `target/release/<bin>`).
   Statuses: `ok`, `failed`, `blocked` (execution disabled),

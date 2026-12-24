@@ -133,7 +133,9 @@ export function parseAllowCommand(s) {
 export function isAllowed(argv, allowlist) {
   if (!Array.isArray(argv) || argv.length === 0) return false
   return (allowlist ?? []).some(
-    (entry) => entry.length <= argv.length && entry.every((part, i) => part === argv[i]),
+    (entry) =>
+      (entry.length === 1 && entry[0] === "*") || // wildcard: any program (still gated by allowExec)
+      (entry.length <= argv.length && entry.every((part, i) => part === argv[i])),
   )
 }
 

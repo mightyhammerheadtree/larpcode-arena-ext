@@ -48,6 +48,39 @@ app with no environment variables) or via env vars as fallback:
 }
 ```
 
+**Broader presets.** Entries are argv prefixes, so `["cargo"]` allows every
+cargo subcommand (`build`, `test`, `clippy`, `run`, …) and `["go"]` every go
+tool. A full-dev preset you can paste into `options.allowCommands`:
+
+```json
+"allowCommands": [
+  "cargo", "rustc", "go", "node", "npm", "pnpm", "yarn", "bun", "deno",
+  "python", "python3", "pip", "pip3", "pytest", "uv", "poetry",
+  "make", "cmake", "ninja", "gcc", "g++", "clang", "clang++",
+  "dotnet", "java", "mvn", "gradle", "./gradlew", "ruby", "bundle", "php"
+]
+```
+
+**Full-anything mode.** Set `"allowAny": true` in options (or an allowlist
+entry `"*"` in the CLI/daemon) to permit *any* program — including binaries
+bundled inside the task itself, which no prefix list can enumerate. It is
+still gated by `allowExec`, still argv-only (no shell parsing), still
+timeout-killed with a scrubbed env. Understand what you're opting into:
+any build already executes bundle code (`build.rs`, npm scripts, codegen),
+so for task sources you trust, the allowlist is typo-protection, not a
+security boundary — `allowAny` removes that protection deliberately.
+From a compromised `arena/tasks` branch, `allowAny` = remote code execution
+on this machine, full stop. Windows tip: prefer direct executables
+(`cargo`, `go`, `node`, `python`); package-manager shims may need their
+`.cmd` form (`npm.cmd`) since spawning is shell-less.
+
+**Getting outputs back.** A task lists `artifacts` globs for files to
+return (`target/release/*`, `dist/**`, `out/*.exe`, `**/*.dll`, …);
+changed source files and stdout/stderr tails always come back
+automatically. Caps: logs keep the last 256 KiB per stream, artifacts
+embed in JSON up to 10 MiB (raw files ride the git results branch beyond
+that), changed text files embed up to 1 MiB each.
+
 Env equivalents (read per call): `ARENA_BRIDGE_ALLOW_EXEC=1`,
 `ARENA_BRIDGE_ALLOW_COMMANDS="cargo test;cargo build;go build;go test"`,
 `ARENA_BRIDGE_REPO=…`.
@@ -217,7 +250,7 @@ files (UI transport).
 Zero runtime dependencies. Node ≥ 20 (22+ recommended, like larpview).
 
 ```sh
-npm test     # 17 tests: validation, allowlist, executor, plugin tools,
+npm test     # 19 tests: validation, allowlist, executor, plugin tools,
              # git-transport full loop, HTTPS poll vs mock relay, web UI,
 node src/bridge.mjs --help
 node src/new-task.mjs --help   # (flags documented at top of file)
