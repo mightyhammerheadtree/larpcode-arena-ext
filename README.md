@@ -1,20 +1,19 @@
-# larpcode-arena-ext
+# larpcode-arena-ext 👋
 
-Arena can't compile or run code. Your PC can. This plugin connects them.
+So here's the deal: Arena is awesome at writing code, but it lives in a little sandbox where it can't actually *run* anything — no `cargo build`, no tests, nada. Your PC has no such problem.
 
-Arena sends a small job — some files + a command like `cargo build`. Your PC runs it. Back come the log and any files it made (like the finished program).
+This plugin hooks the two of them up. Arena drops off a small job (some files + a command to run), your PC does the thing, and back come the logs plus whatever your machine built — binary, test output, the whole deal.
 
-## Install in larpcode
+No API keys, no account tokens, no weird setup. Just git and a tiny plugin. ✨
 
-1. Press `Win+R`, paste this, press Enter:
+## Getting it installed (takes like a minute)
 
+1. Hit `Win+R`, paste this, and smash Enter:
    ```
    %APPDATA%\ai.larpcode.desktop\xdg\config\opencode
    ```
-
-   Only see `service-prod` in there? Normal. Ignore it.
-2. Open `opencode.json` in that folder (make it if it's not there) and paste:
-
+   See a file called `service-prod` in there? Totally normal, that's just LarpCode's own stuff — leave it be.
+2. Open `opencode.json` in that folder (if it's not there yet, no stress — just make a new file with that name) and pop this in:
    ```json
    {
      "$schema": "https://opencode.ai/config.json",
@@ -28,25 +27,23 @@ Arena sends a small job — some files + a command like `cargo build`. Your PC r
      }]
    }
    ```
+   Got other settings in the file already? Sweet, keep those — just tack on the `"plugins"` part. On Linux/macOS the file lives at `~/.config/opencode/opencode.json` instead.
+3. Fully quit LarpCode (yep, grab the tray icon too), fire it back up, and you're in. 🎉
 
-   Already have settings in the file? Keep them — only add the `"plugins"` part.
-   Linux/macOS: the file is `~/.config/opencode/opencode.json` instead.
-3. Quit LarpCode fully (tray icon too). Open it again.
+## Putting it to work
 
-## Use it
+Hop into a fresh chat and just talk to it like a person:
 
-In a new chat, just ask:
+- `Run arena_status` — quick sanity check that the plugin's alive and awake.
+- `Pick up pending tasks` — go grab whatever jobs Arena left on the repo, run 'em here, send the results back home.
+- `Build my project at C:\path\to\project` — wraps up a local folder and builds it right here.
+- `Pick up tasks from https://github.com/you/other-repo.git` — same flow, different repo. Works with any of yours, no sweat.
 
-- `Run arena_status` — check it's alive.
-- `Pick up pending tasks` — fetch Arena's jobs from the repo, run them here, send results back.
-- `Build my project at C:\path\to\project` — package a local folder and build it.
-- `Pick up tasks from https://github.com/you/other-repo.git` — same thing, different repo. Any of your repos works.
+## How a job actually works
 
-## How a job works
+Arena leaves a little job file on a branch called `arena/tasks`. Your PC picks it up, runs it, and pushes the results back to `arena/results` on the same repo. Boom, loop closed.
 
-Arena puts a job file on a branch called `arena/tasks` in a repo. Your PC runs it and pushes `arena/results` back on the same repo.
-
-A job looks like this:
+A job looks something like this:
 
 ```json
 {
@@ -58,22 +55,22 @@ A job looks like this:
 }
 ```
 
-Plain English: "here are the files, run this command, send me back these output files." The reply contains the exit code, the log, any changed files, and the requested outputs.
+In normal-human terms: *"here's the code, run this command, bring me back these files."* What comes back is the exit code, the log, anything that changed, and the outputs you asked for. Neat, right?
 
-No Arena API key. No account token. Just git.
+## Quick word on safety 🔒
 
-## Safety
+- Nothing runs unless you switch `allowExec` on — your call.
+- `allowAny: true` is the big one: it means *any* program inside a job can run on your PC. That's the whole point (Arena enlists your machine!), but it does mean you should only point `repo` at repos you actually trust.
+- Every job runs in its own throwaway folder, with a cleaned-up environment and a time limit. No mess left behind.
 
-- Nothing runs unless `allowExec` is on.
-- `allowAny: true` means *any* program in a job can run on this PC. Only point `repo` at repos you trust.
-- Jobs run in a throwaway folder, cleaned environment, with a time limit.
+## For the curious / devs
 
-## Dev stuff
-
-Only needed to run the tests: Node 20 or newer. No `npm install` needed — zero dependencies.
+You only need Node 20+ if you want to run the test suite — the plugin itself just rides along inside LarpCode, zero dependencies, nothing to install:
 
 ```sh
 npm test
 ```
 
-Files: `plugin/` (the LarpCode/OpenCode plugin), `src/core.mjs` (runs jobs), `src/git-transport.mjs` (fetches jobs, pushes results), `test/`.
+The layout's dead simple: `plugin/` is the LarpCode/OpenCode plugin, `src/core.mjs` is what actually runs the jobs, `src/git-transport.mjs` handles fetching jobs and pushing results, and `test/` is the tests.
+
+That's the whole thing. Go build something cool. 🚀
