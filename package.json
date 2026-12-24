@@ -1,6 +1,6 @@
 {
   "name": "larpcode-arena-ext",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "LarpCode/OpenCode plugin: an Arena-side agent sends task bundles (embedded source + a build/test command) via git; your machine compiles/runs them and sends back logs, changed files, and artifacts.",
   "type": "module",
   "license": "MIT",
@@ -23,5 +23,9 @@
     ".": "./plugin/v2.js",
     "./server": "./plugin/v2.js",
     "./plugin/v1": "./plugin/v1.js"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "^2.0.27 || ^0.0.0-dev",
+    "effect": "^4.0.0"
   }
 }
