@@ -3,7 +3,9 @@
 // these functions to each host's tool registration shape.
 
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import {
   executeTask,
   parseTaskJson,
@@ -20,9 +22,57 @@ import {
 // Wrappers call setPluginOptions(ctx.options) at setup. Env vars remain as
 // fallback (options win when present). This is what makes the plugin usable
 // from the LarpCode desktop app without setting OS environment variables.
+export const PLUGIN_VERSION = "0.2.0"
+
 let pluginOptions = {}
+let pluginOptionsSource = "none"
+
+// Fallback: some hosts (notably the desktop GUI loader) may not pass config
+// options through, so also read this plugin's own entry straight from the
+// global opencode.json. Host-passed options still win when present.
+function stripJsonc(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1")
+    .replace(/,\s*([}\]])/g, "$1")
+}
+
+export function configFileCandidates() {
+  const list = []
+  if (process.env.OPENCODE_CONFIG) list.push(process.env.OPENCODE_CONFIG)
+  const xdg = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config")
+  list.push(path.join(xdg, "opencode", "opencode.json"), path.join(xdg, "opencode", "opencode.jsonc"))
+  if (process.env.APPDATA) {
+    for (const id of ["ai.larpcode.desktop", "ai.larpcode.desktop.dev"]) {
+      list.push(
+        path.join(process.env.APPDATA, id, "xdg", "config", "opencode", "opencode.json"),
+        path.join(process.env.APPDATA, id, "xdg", "config", "opencode", "opencode.jsonc"),
+      )
+    }
+  }
+  return list
+}
+
+export function optionsFromConfigFile() {
+  for (const file of configFileCandidates()) {
+    try {
+      const data = JSON.parse(stripJsonc(fs.readFileSync(file, "utf8")))
+      const entries = [...(data.plugins ?? []), ...(data.plugin ?? [])]
+      for (const e of entries) {
+        if (e && typeof e === "object" && typeof e.package === "string" && e.package.includes("larpcode-arena-ext") && e.options && typeof e.options === "object") {
+          return { options: e.options, file }
+        }
+      }
+    } catch {}
+  }
+  return { options: {}, file: null }
+}
+
 export function setPluginOptions(o = {}) {
-  pluginOptions = o && typeof o === "object" ? o : {}
+  const passed = o && typeof o === "object" ? o : {}
+  const fromFile = optionsFromConfigFile()
+  pluginOptions = { ...fromFile.options, ...passed }
+  pluginOptionsSource = Object.keys(passed).length ? "host options" : fromFile.file ? `config file (${fromFile.file})` : "none"
 }
 
 function config() {
@@ -40,6 +90,13 @@ function config() {
   }
   return {
     allowExec: pluginOptions.allowExec ?? process.env.ARENA_BRIDGE_ALLOW_EXEC === "1",
+    allowExecSource:
+      pluginOptions.allowExec !== undefined
+        ? `plugin options (${pluginOptionsSource})`
+        : process.env.ARENA_BRIDGE_ALLOW_EXEC !== undefined
+          ? "env ARENA_BRIDGE_ALLOW_EXEC"
+          : "default (off)",
+    optionsSource: pluginOptionsSource,
     allowlist: pluginOptions.allowAny ? [...allowlist, ["*"]] : allowlist,
     agentBin: pluginOptions.agentBin ?? process.env.ARENA_BRIDGE_AGENT_BIN ?? "larpcode",
     repo: pluginOptions.repo ?? process.env.ARENA_BRIDGE_REPO ?? null,
@@ -60,7 +117,9 @@ export async function arenaStatus(workDir) {
   const runsDir = runsDirFor(workDir)
   const lines = []
   const cfg = config()
-  lines.push(`allowExec=${cfg.allowExec} allowlist=${JSON.stringify(cfg.allowlist)} runsDir=${runsDir}`)
+  lines.push(`pluginVersion=${PLUGIN_VERSION} pluginPath=${fileURLToPath(new URL(".", import.meta.url))}`)
+  lines.push(`allowExec=${cfg.allowExec} (${cfg.allowExecSource}) allowlist=${JSON.stringify(cfg.allowlist)} runsDir=${runsDir}`)
+  lines.push(`repo=${cfg.repo ?? "(not set)"} optionsSource=${cfg.optionsSource}`)
   if (fs.existsSync(runsDir)) {
     const ids = fs.readdirSync(runsDir).sort()
     if (!ids.length) lines.push("no runs yet")

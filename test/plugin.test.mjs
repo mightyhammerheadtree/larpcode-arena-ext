@@ -162,3 +162,40 @@ test("git transport via plugin: one workDir serves multiple repos without cross-
   assert.match(tree2, /build-two\/artifacts\/dist\/out\.txt/)
   assert.doesNotMatch(tree2, /build-one/)
 })
+
+test("plugin options: falls back to reading this plugin's entry from opencode.json", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-ext-plugin-"))
+  const xdg = path.join(dir, "xdg")
+  fs.mkdirSync(path.join(xdg, "opencode"), { recursive: true })
+  // jsonc-ish: comment + trailing comma must not break the fallback parser
+  fs.writeFileSync(
+    path.join(xdg, "opencode", "opencode.json"),
+    `{
+      // user config
+      "plugins": [{
+        "package": "github:mightyhammerheadtree/larpcode-arena-ext#main",
+        "options": { "allowExec": true, "allowAny": true, "repo": "https://example.invalid/repo.git", },
+      }],
+    }`,
+  )
+  const saved = { xdg: process.env.XDG_CONFIG_HOME, oc: process.env.OPENCODE_CONFIG, exec: process.env.ARENA_BRIDGE_ALLOW_EXEC }
+  process.env.XDG_CONFIG_HOME = xdg
+  delete process.env.OPENCODE_CONFIG
+  delete process.env.ARENA_BRIDGE_ALLOW_EXEC
+  setPluginOptions({})
+  try {
+    const status = await byName("arena_status").run({}, dir)
+    assert.match(status, /allowExec=true \(plugin options \(config file/)
+    assert.match(status, /example\.invalid\/repo\.git/)
+    assert.match(status, /pluginVersion=0\.2\.0/)
+    // allowAny arrived via the config file too: arbitrary program runs
+    const task = { id: "plug-any-file", mode: "shell", command: ["node", "-e", "console.log('via-config-file')"], files: [] }
+    const out = await byName("arena_run_task").run({ task_json: JSON.stringify(task) }, dir)
+    assert.match(out, /plug-any-file: ok/)
+  } finally {
+    if (saved.xdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = saved.xdg
+    if (saved.oc !== undefined) process.env.OPENCODE_CONFIG = saved.oc
+    if (saved.exec !== undefined) process.env.ARENA_BRIDGE_ALLOW_EXEC = saved.exec
+    setPluginOptions({})
+  }
+})

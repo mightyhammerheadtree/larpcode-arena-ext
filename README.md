@@ -67,6 +67,10 @@ The files are written into an isolated run directory, the command is executed wi
 - `allowAny: true` permits any program contained in a task bundle to run on the local machine. The configured `repo` should therefore be a trusted repository.
 - Tasks run in a separate directory, with a restricted environment and a timeout.
 
+## If runs come back `blocked`
+
+`arena_status` reports `pluginVersion`, where the settings came from (`allowExec` source), and the loaded plugin path. If `allowExec` is `false` despite options in `opencode.json`, the installed copy is likely an older pinned version: the plugin entry must end in `#main` (a bare entry stays on the first installed version), then LarpCode must be fully restarted. Environment variables `ARENA_BRIDGE_ALLOW_EXEC=1` and `ARENA_BRIDGE_ALLOW_COMMANDS="cargo test;cargo build"` also work as a fallback.
+
 ## Development
 
 The plugin itself has no dependencies and runs inside LarpCode. Running the tests requires Node.js 20 or newer:

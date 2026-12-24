@@ -58,8 +58,8 @@ async function loadSkill() {
 
 export default Plugin.define({
   id: "larpcode.arena-ext",
-  async setup(ctx) {
-    setPluginOptions(ctx?.options ?? {})
+  async setup(ctx, maybeOptions) {
+    setPluginOptions({ ...(ctx?.options ?? {}), ...(maybeOptions ?? {}) })
     const setupDir = ctx?.location?.directory ?? process.cwd()
 
     await ctx.tool.transform((tools) => {
