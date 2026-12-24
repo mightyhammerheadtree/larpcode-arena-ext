@@ -1,19 +1,20 @@
 # larpcode-arena-ext
 
-Arena can't compile or run code. Your PC can. This plugin connects them.
+larpcode-arena-ext is an extension for LarpCode that allows the arena.ai agent mode to communicate with LarpCode on the local computer, allowing Arena to do things its sandbox limits prevent: compiling code, running tests, and executing binaries on the local machine.
 
-Arena sends a small job — some files + a command like `cargo build`. Your PC runs it. Back come the log and any files it made (like the finished program).
+Arena sends a task bundle — source files plus a command, such as `cargo build` — and the local machine executes it. The result bundle returned to Arena contains the exit code, logs, changed files, and any requested output files (for example, a compiled binary).
 
-## Install in larpcode
+No Arena API key and no account token are involved. Communication takes place through git branches, or by passing a bundle directly in chat.
 
-1. Press `Win+R`, paste this, press Enter:
+## How to install
 
-   ```
-   %APPDATA%\ai.larpcode.desktop\xdg\config\opencode
-   ```
+1. Open the LarpCode configuration folder:
+   - Windows (LarpCode desktop): `%APPDATA%\ai.larpcode.desktop\xdg\config\opencode`
+   - Linux/macOS: `~/.config/opencode`
 
-   Only see `service-prod` in there? Normal. Ignore it.
-2. Open `opencode.json` in that folder (make it if it's not there) and paste:
+   If the folder contains only `service-prod.json`, that is the desktop service registration file and can be ignored. `opencode.json` may not exist yet and can be created.
+
+2. Create or open `opencode.json` in that folder and add the plugin entry:
 
    ```json
    {
@@ -29,24 +30,24 @@ Arena sends a small job — some files + a command like `cargo build`. Your PC r
    }
    ```
 
-   Already have settings in the file? Keep them — only add the `"plugins"` part.
-   Linux/macOS: the file is `~/.config/opencode/opencode.json` instead.
-3. Quit LarpCode fully (tray icon too). Open it again.
+   If the file already contains settings, only the `"plugins"` entry needs to be added.
 
-## Use it
+3. Fully quit LarpCode, including the tray/background service, and restart it.
 
-In a new chat, just ask:
+## How to use
 
-- `Run arena_status` — check it's alive.
-- `Pick up pending tasks` — fetch Arena's jobs from the repo, run them here, send results back.
-- `Build my project at C:\path\to\project` — package a local folder and build it.
-- `Pick up tasks from https://github.com/you/other-repo.git` — same thing, different repo. Any of your repos works.
+The plugin registers tools that the model in LarpCode can call from chat. No additional commands are required.
 
-## How a job works
+- `Run arena_status` — reports the plugin configuration and previous run results.
+- `Pick up pending tasks` — fetches task bundles from the configured repository, executes them locally, and pushes the results back.
+- `Build my project at C:\path\to\project` — packages a local folder as a task bundle and runs it.
+- `Pick up tasks from https://github.com/you/other-repo.git` — runs the same process against a different repository. Any repository can be specified per call; `options.repo` is the default.
 
-Arena puts a job file on a branch called `arena/tasks` in a repo. Your PC runs it and pushes `arena/results` back on the same repo.
+## How a task works
 
-A job looks like this:
+Arena places a task bundle on the `arena/tasks` branch of a repository. LarpCode executes the bundle and pushes the result to the `arena/results` branch of the same repository.
+
+A task bundle has the following form:
 
 ```json
 {
@@ -58,22 +59,20 @@ A job looks like this:
 }
 ```
 
-Plain English: "here are the files, run this command, send me back these output files." The reply contains the exit code, the log, any changed files, and the requested outputs.
+The files are written into an isolated run directory, the command is executed without a shell, and the result bundle contains the exit code, logs, changed files, and the files matched by `artifacts`.
 
-No Arena API key. No account token. Just git.
+## Safety considerations
 
-## Safety
+- Nothing is executed unless `allowExec` is enabled.
+- `allowAny: true` permits any program contained in a task bundle to run on the local machine. The configured `repo` should therefore be a trusted repository.
+- Tasks run in a separate directory, with a restricted environment and a timeout.
 
-- Nothing runs unless `allowExec` is on.
-- `allowAny: true` means *any* program in a job can run on this PC. Only point `repo` at repos you trust.
-- Jobs run in a throwaway folder, cleaned environment, with a time limit.
+## Development
 
-## Dev stuff
-
-Only needed to run the tests: Node 20 or newer. No `npm install` needed — zero dependencies.
+The plugin itself has no dependencies and runs inside LarpCode. Running the tests requires Node.js 20 or newer:
 
 ```sh
 npm test
 ```
 
-Files: `plugin/` (the LarpCode/OpenCode plugin), `src/core.mjs` (runs jobs), `src/git-transport.mjs` (fetches jobs, pushes results), `test/`.
+Repository layout: `plugin/` contains the LarpCode/OpenCode plugin, `src/core.mjs` executes task bundles, `src/git-transport.mjs` fetches tasks and pushes results, and `test/` contains the test suite.
