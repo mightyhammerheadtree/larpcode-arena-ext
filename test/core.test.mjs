@@ -142,3 +142,10 @@ test("encodeFilesFromDir: bundles a tree, skips build dirs", () => {
   assert.deepEqual(files.map((f) => f.path), ["Cargo.toml", "src/main.rs"])
   assert.equal(Buffer.from(files[1].data, "base64").toString(), "fn main() {}\n")
 })
+
+test("allowlist wildcard entry [\"*\"] allows any program (allowAny mode)", () => {
+  assert.equal(isAllowed(["anything", "--flag"], [["*"]]), true)
+  assert.equal(isAllowed(["cargo", "whatever"], [["cargo", "test"], ["*"]]), true)
+  assert.equal(isAllowed(["anything"], []), false)
+  assert.equal(isAllowed(["anything"], [["cargo"]]), false)
+})

@@ -40,7 +40,7 @@ function config() {
   }
   return {
     allowExec: pluginOptions.allowExec ?? process.env.ARENA_BRIDGE_ALLOW_EXEC === "1",
-    allowlist,
+    allowlist: pluginOptions.allowAny ? [...allowlist, ["*"]] : allowlist,
     agentBin: pluginOptions.agentBin ?? process.env.ARENA_BRIDGE_AGENT_BIN ?? "larpcode",
     repo: pluginOptions.repo ?? process.env.ARENA_BRIDGE_REPO ?? null,
     workDir: pluginOptions.workDir ?? null,

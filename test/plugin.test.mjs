@@ -112,3 +112,23 @@ test("plugin arena_bridge_once: fetches task from bare remote, builds, pushes re
     setPluginOptions({})
   }
 })
+
+test("plugin options: allowAny lets an arbitrary bundled program run (opt-in)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-ext-plugin-"))
+  process.env.ARENA_BRIDGE_ALLOW_EXEC = "0"
+  process.env.ARENA_BRIDGE_ALLOW_COMMANDS = ""
+  setPluginOptions({ allowExec: true, allowAny: true })
+  try {
+    const task = {
+      id: "plug-any",
+      mode: "shell",
+      command: ["node", "-e", "console.log('ran-anything')"],
+      files: [],
+    }
+    const out = await byName("arena_run_task").run({ task_json: JSON.stringify(task) }, dir)
+    assert.match(out, /plug-any: ok/)
+    assert.match(out, /ran-anything/)
+  } finally {
+    setPluginOptions({})
+  }
+})
