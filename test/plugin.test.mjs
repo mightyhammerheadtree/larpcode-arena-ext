@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { TOOL_DEFS } from "../plugin/shared.mjs"
+import { spawnSync } from "node:child_process"
+import { TOOL_DEFS, setPluginOptions } from "../plugin/shared.mjs"
 
 const b64 = (s) => Buffer.from(s, "utf8").toString("base64")
 const byName = (n) => TOOL_DEFS.find((d) => d.name === n)
@@ -48,4 +49,66 @@ test("plugin tools: arena_new_task packages a Rust-shaped dir and detects cargo 
   assert.deepEqual(bundle.command, ["cargo", "build", "--release"])
   assert.deepEqual(bundle.artifacts, ["target/release/*"])
   assert.equal(Buffer.from(bundle.files.find((f) => f.path === "src/main.rs").data, "base64").toString(), "fn main() { println!(\"hi\"); }\n")
+})
+
+const gitSync = (args, cwd) => {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" })
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`)
+  return r.stdout
+}
+
+function sampleBundle() {
+  const script = 'import fs from "node:fs"; fs.mkdirSync("dist",{recursive:true}); fs.writeFileSync("dist/out.txt","artifact-bytes\\n"); console.log("compiled");\n'
+  return {
+    version: 1,
+    id: "build-sample",
+    title: "compile the sample",
+    mode: "build",
+    command: ["node", "build.mjs"],
+    artifacts: ["dist/*"],
+    files: [{ path: "build.mjs", encoding: "base64", data: b64(script) }],
+  }
+}
+
+test("plugin options: allowExec/allowCommands from config options work without env vars", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-ext-plugin-"))
+  process.env.ARENA_BRIDGE_ALLOW_EXEC = "0"
+  process.env.ARENA_BRIDGE_ALLOW_COMMANDS = ""
+  setPluginOptions({ allowExec: true, allowCommands: ["node build.mjs"] })
+  try {
+    const out = await byName("arena_run_task").run({ task_json: JSON.stringify(sampleBundle()) }, dir)
+    assert.match(out, /build-sample: ok/)
+    const status = await byName("arena_status").run({}, dir)
+    assert.match(status, /allowExec=true/)
+  } finally {
+    setPluginOptions({})
+  }
+})
+
+test("plugin arena_bridge_once: fetches task from bare remote, builds, pushes result + artifact", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-ext-plugin-"))
+  const remote = path.join(dir, "remote.git")
+  gitSync(["init", "--bare", "-b", "main", remote], dir)
+  const seed = path.join(dir, "seed")
+  gitSync(["clone", remote, seed], dir)
+  gitSync(["checkout", "--orphan", "arena/tasks"], seed)
+  fs.mkdirSync(path.join(seed, ".arena", "tasks"), { recursive: true })
+  fs.writeFileSync(path.join(seed, ".arena", "tasks", "build-sample.json"), JSON.stringify(sampleBundle()))
+  gitSync(["add", "-A"], seed)
+  gitSync(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "task"], seed)
+  gitSync(["push", "origin", "HEAD:refs/heads/arena/tasks"], seed)
+
+  process.env.ARENA_BRIDGE_ALLOW_EXEC = "0"
+  setPluginOptions({ allowExec: true, allowCommands: ["node build.mjs"] })
+  try {
+    const workDir = path.join(dir, "work")
+    fs.mkdirSync(workDir, { recursive: true })
+    const out = await byName("arena_bridge_once").run({ repo: remote }, workDir)
+    assert.match(out, /build-sample \(build\)/)
+    assert.match(out, /build-sample=ok/)
+    const artifact = gitSync(["--git-dir", remote, "show", "arena/results:.arena/results/build-sample/artifacts/dist/out.txt"], dir)
+    assert.equal(artifact, "artifact-bytes\n")
+  } finally {
+    setPluginOptions({})
+  }
 })

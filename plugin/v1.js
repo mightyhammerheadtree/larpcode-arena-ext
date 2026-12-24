@@ -29,7 +29,8 @@ function zodArgs(def) {
   return args
 }
 
-export const ArenaExt = async (ctx) => {
+export const ArenaExt = async (ctx, options) => {
+  setPluginOptions(options ?? ctx?.options ?? {})
   const hooks = { tool: {} }
   for (const def of TOOL_DEFS) {
     hooks.tool[def.name] = tool({

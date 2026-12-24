@@ -16,15 +16,23 @@ no Arena API key and no arena.ai account token involved anywhere.
 
 ## Tools
 
-- `arena_status` — check `allowExec`, the command allowlist, and previous
-  run results (status, artifacts) on this machine. Call this first.
+- `arena_status` — check `allowExec`, the command allowlist, configured
+  repo, and previous run results on this machine. Call this first.
+- `arena_bridge_once` — pick up pending work from a git repo in one call:
+  fetches `.arena/tasks/*.json` from the tasks branch, executes them
+  here, pushes results + artifacts to the results branch. This is the
+  "enlist this machine from Arena" entry point inside LarpCode — no
+  separate CLI needed. Repo: argument, `options.repo`, or
+  `ARENA_BRIDGE_REPO`.
 - `arena_run_task` — execute a task bundle JSON here. Files are
   materialized into a clean run dir (`.arena-bridge/runs/<id>/src`),
-  the command runs **only** if execution is enabled
-  (`ARENA_BRIDGE_ALLOW_EXEC=1`) and the argv matches the allowlist
-  (`ARENA_BRIDGE_ALLOW_COMMANDS`, `;`-separated argv prefixes like
-  `cargo test;go build`). Returns status, exit code, stdout/stderr tails,
-  changed source files, and artifact paths (e.g. `target/release/<bin>`).
+  the command runs **only** if execution is enabled (plugin option
+  `"allowExec": true` in `opencode.json`, or env
+  `ARENA_BRIDGE_ALLOW_EXEC=1`) and the argv matches the allowlist
+  (option `allowCommands`, or env `ARENA_BRIDGE_ALLOW_COMMANDS`,
+  `;`-separated argv prefixes like `cargo test;go build`). Returns
+  status, exit code, stdout/stderr tails, changed source files, and
+  artifact paths (e.g. `target/release/<bin>`).
   Statuses: `ok`, `failed`, `blocked` (execution disabled),
   `rejected` (not allowlisted), `plan`.
 - `arena_new_task` — package a local directory into a bundle under
