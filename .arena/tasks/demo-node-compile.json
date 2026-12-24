@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "demo-node-compile",
+  "title": "demo-node-compile",
+  "mode": "build",
+  "files": [
+    {
+      "path": "build.mjs",
+      "encoding": "base64",
+      "data": "aW1wb3J0IGZzIGZyb20gIm5vZGU6ZnMiCmltcG9ydCBwYXRoIGZyb20gIm5vZGU6cGF0aCIKCmNvbnN0IGVudHJ5ID0gcGF0aC5qb2luKCJzcmMiLCAiaGVsbG8ubWpzIikKY29uc3Qgc291cmNlID0gZnMucmVhZEZpbGVTeW5jKGVudHJ5LCAidXRmOCIpCgpmcy5ta2RpclN5bmMoImRpc3QiLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQpmcy53cml0ZUZpbGVTeW5jKHBhdGguam9pbigiZGlzdCIsICJoZWxsby5tanMiKSwgc291cmNlKQpmcy53cml0ZUZpbGVTeW5jKHBhdGguam9pbigiZGlzdCIsICJvdXQudHh0IiksICJjb21waWxlZC1ieS1sb2NhbC1tYWNoaW5lXG4iKQpjb25zb2xlLmxvZygiYnVpbGQgb2s6IGRpc3QvaGVsbG8ubWpzIikK"
+    },
+    {
+      "path": "src/hello.mjs",
+      "encoding": "base64",
+      "data": "Y29uc29sZS5sb2coImhlbGxvIGZyb20gdGhlIGxvY2FsIG1hY2hpbmUgKGNvbXBpbGVkIGJ5IGFyZW5hLWJyaWRnZSkiKQo="
+    }
+  ],
+  "artifacts": [
+    "dist/*"
+  ],
+  "command": [
+    "node",
+    "build.mjs"
+  ]
+}

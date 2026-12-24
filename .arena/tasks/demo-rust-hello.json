@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "demo-rust-hello",
+  "title": "demo-rust-hello",
+  "mode": "build",
+  "files": [
+    {
+      "path": "Cargo.toml",
+      "encoding": "base64",
+      "data": "W3BhY2thZ2VdCm5hbWUgPSAiYXJlbmEtaGVsbG8iCnZlcnNpb24gPSAiMC4xLjAiCmVkaXRpb24gPSAiMjAyMSIKCltkZXBlbmRlbmNpZXNdCg=="
+    },
+    {
+      "path": "src/main.rs",
+      "encoding": "base64",
+      "data": "Zm4gbWFpbigpIHsKICAgIHByaW50bG4hKCJoZWxsbyBmcm9tIHRoZSBsb2NhbCBtYWNoaW5lIChjb21waWxlZCBieSBhcmVuYS1icmlkZ2UpIik7Cn0K"
+    }
+  ],
+  "artifacts": [
+    "target/release/*"
+  ],
+  "command": [
+    "cargo",
+    "build",
+    "--release"
+  ]
+}
