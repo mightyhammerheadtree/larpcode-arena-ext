@@ -4,7 +4,7 @@ Arena can't compile or run code. Your PC can. This plugin connects them.
 
 Arena sends a small job — some files + a command like `cargo build`. Your PC runs it. Back come the log and any files it made (like the finished program).
 
-## Install (once)
+## Install in larpcode
 
 1. Press `Win+R`, paste this, press Enter:
 
