@@ -1,19 +1,21 @@
-# larpcode-arena-ext 👋
+# larpcode-arena-ext
 
-So here's the deal: Arena is awesome at writing code, but it lives in a little sandbox where it can't actually *run* anything — no `cargo build`, no tests, nada. Your PC has no such problem.
+larpcode-arena-ext is an extension for LarpCode that allows the arena.ai agent mode to communicate with LarpCode on the local computer, allowing Arena to do things its sandbox limits prevent: compiling code, running tests, and executing binaries on the local machine.
 
-This plugin hooks the two of them up. Arena drops off a small job (some files + a command to run), your PC does the thing, and back come the logs plus whatever your machine built — binary, test output, the whole deal.
+Arena sends a task bundle — source files plus a command, such as `cargo build` — and the local machine executes it. The result bundle returned to Arena contains the exit code, logs, changed files, and any requested output files (for example, a compiled binary).
 
-No API keys, no account tokens, no weird setup. Just git and a tiny plugin. ✨
+No Arena API key and no account token are involved. Communication takes place through git branches, or by passing a bundle directly in chat.
 
-## Getting it installed (takes like a minute)
+## How to install
 
-1. Hit `Win+R`, paste this, and smash Enter:
-   ```
-   %APPDATA%\ai.larpcode.desktop\xdg\config\opencode
-   ```
-   See a file called `service-prod` in there? Totally normal, that's just LarpCode's own stuff — leave it be.
-2. Open `opencode.json` in that folder (if it's not there yet, no stress — just make a new file with that name) and pop this in:
+1. Open the LarpCode configuration folder:
+   - Windows (LarpCode desktop): `%APPDATA%\ai.larpcode.desktop\xdg\config\opencode`
+   - Linux/macOS: `~/.config/opencode`
+
+   If the folder contains only `service-prod.json`, that is the desktop service registration file and can be ignored. `opencode.json` may not exist yet and can be created.
+
+2. Create or open `opencode.json` in that folder and add the plugin entry:
+
    ```json
    {
      "$schema": "https://opencode.ai/config.json",
@@ -27,23 +29,25 @@ No API keys, no account tokens, no weird setup. Just git and a tiny plugin. ✨
      }]
    }
    ```
-   Got other settings in the file already? Sweet, keep those — just tack on the `"plugins"` part. On Linux/macOS the file lives at `~/.config/opencode/opencode.json` instead.
-3. Fully quit LarpCode (yep, grab the tray icon too), fire it back up, and you're in. 🎉
 
-## Putting it to work
+   If the file already contains settings, only the `"plugins"` entry needs to be added.
 
-Hop into a fresh chat and just talk to it like a person:
+3. Fully quit LarpCode, including the tray/background service, and restart it.
 
-- `Run arena_status` — quick sanity check that the plugin's alive and awake.
-- `Pick up pending tasks` — go grab whatever jobs Arena left on the repo, run 'em here, send the results back home.
-- `Build my project at C:\path\to\project` — wraps up a local folder and builds it right here.
-- `Pick up tasks from https://github.com/you/other-repo.git` — same flow, different repo. Works with any of yours, no sweat.
+## How to use
 
-## How a job actually works
+The plugin registers tools that the model in LarpCode can call from chat. No additional commands are required.
 
-Arena leaves a little job file on a branch called `arena/tasks`. Your PC picks it up, runs it, and pushes the results back to `arena/results` on the same repo. Boom, loop closed.
+- `Run arena_status` — reports the plugin configuration and previous run results.
+- `Pick up pending tasks` — fetches task bundles from the configured repository, executes them locally, and pushes the results back.
+- `Build my project at C:\path\to\project` — packages a local folder as a task bundle and runs it.
+- `Pick up tasks from https://github.com/you/other-repo.git` — runs the same process against a different repository. Any repository can be specified per call; `options.repo` is the default.
 
-A job looks something like this:
+## How a task works
+
+Arena places a task bundle on the `arena/tasks` branch of a repository. LarpCode executes the bundle and pushes the result to the `arena/results` branch of the same repository.
+
+A task bundle has the following form:
 
 ```json
 {
@@ -55,22 +59,20 @@ A job looks something like this:
 }
 ```
 
-In normal-human terms: *"here's the code, run this command, bring me back these files."* What comes back is the exit code, the log, anything that changed, and the outputs you asked for. Neat, right?
+The files are written into an isolated run directory, the command is executed without a shell, and the result bundle contains the exit code, logs, changed files, and the files matched by `artifacts`.
 
-## Quick word on safety 🔒
+## Safety considerations
 
-- Nothing runs unless you switch `allowExec` on — your call.
-- `allowAny: true` is the big one: it means *any* program inside a job can run on your PC. That's the whole point (Arena enlists your machine!), but it does mean you should only point `repo` at repos you actually trust.
-- Every job runs in its own throwaway folder, with a cleaned-up environment and a time limit. No mess left behind.
+- Nothing is executed unless `allowExec` is enabled.
+- `allowAny: true` permits any program contained in a task bundle to run on the local machine. The configured `repo` should therefore be a trusted repository.
+- Tasks run in a separate directory, with a restricted environment and a timeout.
 
-## For the curious / devs
+## Development
 
-You only need Node 20+ if you want to run the test suite — the plugin itself just rides along inside LarpCode, zero dependencies, nothing to install:
+The plugin itself has no dependencies and runs inside LarpCode. Running the tests requires Node.js 20 or newer:
 
 ```sh
 npm test
 ```
 
-The layout's dead simple: `plugin/` is the LarpCode/OpenCode plugin, `src/core.mjs` is what actually runs the jobs, `src/git-transport.mjs` handles fetching jobs and pushing results, and `test/` is the tests.
-
-That's the whole thing. Go build something cool. 🚀
+Repository layout: `plugin/` contains the LarpCode/OpenCode plugin, `src/core.mjs` executes task bundles, `src/git-transport.mjs` fetches tasks and pushes results, and `test/` contains the test suite.
