@@ -3,8 +3,8 @@
 // A *task bundle* is a single JSON document that describes work for the
 // local machine: source files to materialize (base64), an argv command to
 // run there (e.g. ["cargo","build","--release"]), or a prompt for a local
-// `larpcode run`. Bundles travel over git, HTTPS polling, or a file the
-// user drops into the local web UI — the executor does not care which.
+// `larpcode run`. Bundles travel over git branches or pasted JSON —
+// the executor does not care which.
 //
 // No Arena API key and no arena.ai session/token is used anywhere. The
 // only credentials involved are whatever transport the user chose
@@ -203,7 +203,7 @@ function snapshotFiles(dir) {
 }
 
 // ---------------------------------------------------------------------------
-// Build detection heuristics (used by new-task / plugin, never auto-trusted:
+// Build detection heuristics (used by the plugin, never auto-trusted:
 // the resulting argv still has to pass the local allowlist at run time).
 // ---------------------------------------------------------------------------
 

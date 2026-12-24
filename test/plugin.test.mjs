@@ -132,3 +132,33 @@ test("plugin options: allowAny lets an arbitrary bundled program run (opt-in)", 
     setPluginOptions({})
   }
 })
+
+test("git transport via plugin: one workDir serves multiple repos without cross-talk", async () => {
+  const { gitPass } = await import("../src/git-transport.mjs")
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-ext-plugin-"))
+  const workDir = path.join(dir, "shared-work")
+  const seedRemote = (name, id) => {
+    const remote = path.join(dir, `${name}.git`)
+    gitSync(["init", "--bare", "-b", "main", remote], dir)
+    const seed = path.join(dir, `seed-${name}`)
+    gitSync(["clone", remote, seed], dir)
+    gitSync(["checkout", "--orphan", "arena/tasks"], seed)
+    fs.mkdirSync(path.join(seed, ".arena", "tasks"), { recursive: true })
+    fs.writeFileSync(path.join(seed, ".arena", "tasks", `${id}.json`), JSON.stringify({ ...sampleBundle(), id }))
+    gitSync(["add", "-A"], seed)
+    gitSync(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "task"], seed)
+    gitSync(["push", "origin", "HEAD:refs/heads/arena/tasks"], seed)
+    return remote
+  }
+  const r1 = seedRemote("one", "build-one")
+  const r2 = seedRemote("two", "build-two")
+  const base = { workDir, runsDir: path.join(workDir, "runs"), allowExec: true, allowlist: [["node", "build.mjs"]], log: () => {} }
+  await gitPass({ ...base, repo: r1 })
+  await gitPass({ ...base, repo: r2 })
+  const tree1 = gitSync(["--git-dir", r1, "ls-tree", "-r", "--name-only", "arena/results"], dir)
+  const tree2 = gitSync(["--git-dir", r2, "ls-tree", "-r", "--name-only", "arena/results"], dir)
+  assert.match(tree1, /build-one\/artifacts\/dist\/out\.txt/)
+  assert.doesNotMatch(tree1, /build-two/)
+  assert.match(tree2, /build-two\/artifacts\/dist\/out\.txt/)
+  assert.doesNotMatch(tree2, /build-one/)
+})

@@ -223,7 +223,7 @@ export const TOOL_DEFS = [
   {
     name: "arena_new_task",
     description:
-      "Package a local source directory into a task bundle (.arena/tasks/<id>.json) so it can be sent to another machine / the Arena side via git, HTTPS relay, or the bridge web UI. Optionally auto-detects the build command (Cargo.toml -> cargo build --release, go.mod -> go build ./..., package.json -> npm test).",
+      "Package a local source directory into a task bundle (.arena/tasks/<id>.json) so it can be sent to the Arena side via git, or run here with arena_run_task. Optionally auto-detects the build command (Cargo.toml -> cargo build --release, go.mod -> go build ./..., package.json -> npm test).",
     input: {
       type: "object",
       properties: {
