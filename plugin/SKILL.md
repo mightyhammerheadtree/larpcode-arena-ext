@@ -9,9 +9,8 @@ This machine can be enlisted by an agent working in an Arena sandbox that
 cannot compile/run code itself (no Rust/Go toolchains, restricted network).
 The bridge moves self-contained **task bundles** (JSON: embedded source
 files as base64 + an argv command such as `["cargo","test"]`, or a prompt
-for `larpcode run`) between the Arena side and this machine. Transports:
-git branches (`arena/tasks` → `arena/results`), an HTTPS relay the user
-controls, or a bundle file dropped into the local bridge web UI. There is
+for `larpcode run`) between the Arena side and this machine. Transport: git branches (`arena/tasks` → `arena/results`) on any
+repo the user names, or a bundle JSON pasted into the chat. There is
 no Arena API key and no arena.ai account token involved anywhere.
 
 ## Tools
@@ -46,11 +45,9 @@ no Arena API key and no arena.ai account token involved anywhere.
 ## Rules of thumb
 
 - Never claim a build ran if `arena_run_task` returned `blocked` or
-  `rejected` — report which gate refused and what env change unblocks it.
+  `rejected` — report which gate refused and what config change unblocks it
+  (plugin `options` in `opencode.json` or env vars, then restart).
 - Artifacts live in the run dir; copy them where the user asks. Their
   sha256 is in the result.
 - Task bundles never carry shell strings — only argv arrays, executed
   without a shell, with a scrubbed environment and a timeout.
-- If the user has no git available, use the standalone bridge instead:
-  `node src/bridge.mjs ui` serves a drag-and-drop page on 127.0.0.1 where
-  the same bundles can be run and result bundles downloaded.

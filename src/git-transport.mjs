@@ -1,5 +1,5 @@
-// Git transport for arena-bridge bundles, shared by the standalone CLI
-// (src/bridge.mjs) and the LarpCode/OpenCode plugin (plugin/shared.mjs).
+// Git transport for arena-bridge bundles, used by the plugin
+// (plugin/shared.mjs, the arena_bridge_once tool).
 //
 // Tasks are read from `.arena/tasks/*.json` on the tasks branch via git
 // plumbing (no checkout juggling); results are pushed to the results
