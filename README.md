@@ -49,9 +49,28 @@ This repo **is** the upload: it lives at
 `github.com/mightyhammerheadtree/larpcode-arena-ext` (merge the working
 branch into `main`, then install from Git — no npm publish needed).
 
-**Route 1 — install from Git (recommended).** In your global
-`~/.config/opencode/opencode.jsonc` (V2 config key is `"plugins"`, plural;
-Windows: `%USERPROFILE%\.config\opencode\opencode.jsonc`):
+**Route 1 — install from Git (recommended).** Add the entry below to your
+global LarpCode config (V2 config key is `"plugins"`, plural). **Where that
+file is depends on how you run LarpCode** — LarpCode isolates itself from
+upstream OpenCode, so on Windows the desktop app does *not* use
+`~/.config/opencode/`:
+
+- **LarpCode desktop (Windows) & standalone Windows CLI:**
+  `%APPDATA%\ai.larpcode.desktop\xdg\config\opencode\opencode.json`
+  (dev/local-channel builds: `ai.larpcode.desktop.dev` instead of
+  `ai.larpcode.desktop`). Quickest way there: `Win+R` →
+  `%APPDATA%\ai.larpcode.desktop\xdg\config\opencode` → Enter, then open
+  `opencode.json` in Notepad/VS Code (run LarpCode once first if the folder
+  doesn't exist yet; create the file if it's missing).
+- **Linux/macOS CLI:** `~/.config/opencode/opencode.json` (or
+  `$XDG_CONFIG_HOME/opencode/opencode.json` if you set it).
+- **Upstream OpenCode** (if you also run it): `~/.config/opencode/opencode.json`
+  — a *separate* file from LarpCode's on Windows; edit the one for the app
+  you're installing into.
+
+Merge the snippet into the existing JSON (add to `"plugins"` if the key is
+already there — don't overwrite your other settings), then fully quit and
+relaunch LarpCode (including its tray/background service) so it reloads:
 
 ```json
 {
@@ -65,12 +84,14 @@ or from a terminal: `larpcode plugin add github:mightyhammerheadtree/larpcode-ar
 version. The root `package.json` `exports` map points the loader at
 `plugin/v2.js`, and `../src/core.mjs` resolves inside the installed clone.
 
-**Route 2 — local directory clone.** Clone this repo keeping its layout
-intact into a discovered plugins directory — global
-`~/.config/opencode/plugins/larpcode-arena-ext/` or per-project
-`<project>/.opencode/plugins/larpcode-arena-ext/` — or reference any clone
-by path/`file://…` directory in `"plugins"` (local entries must be
-*directories*, not single files). This is also how you test unmerged
+**Route 2 — local directory clone (no config editing).** Clone this repo
+keeping its layout intact into a discovered plugins directory — under the
+same global config folder as Route 1 (e.g. on Windows desktop:
+`%APPDATA%\ai.larpcode.desktop\xdg\config\opencode\plugins\larpcode-arena-ext\`),
+or per-project `<project>/.opencode/plugins/larpcode-arena-ext/` — or
+reference any clone by path/`file://…` directory in `"plugins"` (local
+entries must be *directories*, not single files). Discovery loads it with
+no `opencode.json` change at all. This is also how you test unmerged
 branches: clone, checkout the branch, point LarpCode at it.
 
 …then restart LarpCode and ask it: *"arena_status"*. The bundled skill and
