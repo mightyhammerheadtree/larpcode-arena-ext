@@ -41,6 +41,7 @@ function parseArgs(argv) {
       case "--detect": o.detect = true; break
       case "--out": o.out = next(); break
       case "--stdin-files": o.stdinFiles = true; break
+      case "--help": case "-h": o.help = true; break
       default: throw new Error(`unknown argument: ${a}`)
     }
   }
@@ -92,6 +93,21 @@ function main() {
   let opts
   try {
     opts = parseArgs(process.argv.slice(2))
+    if (opts.help || !opts.id) {
+      console.log(`arena-new-task — package a directory into a task bundle
+
+  node src/new-task.mjs --id <id> --from-dir <dir> [--detect] [--command "<argv>"] [--artifact "<glob>"] [--out <.arena/tasks/<id>.json>]
+
+  --detect         infer command/artifacts from Cargo.toml / go.mod / package.json / Makefile
+  --command        argv string, e.g. "cargo test" (split on whitespace, no shell)
+  --command-json   argv as JSON array
+  --artifact       output glob to collect afterwards (repeatable)
+  --mode           build | shell | larpcode | plan (default build)
+  --prompt         prompt text (mode larpcode)  --prompt-file <file>
+  --timeout        per-task timeout seconds
+  --file           add one extra file (repeatable)`)
+      return
+    }
     const { task, note } = buildTask(opts)
     const json = JSON.stringify(task, null, 2) + "\n"
     const out = opts.out ?? `.arena/tasks/${task.id}.json`

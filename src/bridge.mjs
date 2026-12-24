@@ -393,6 +393,7 @@ Env: ARENA_BRIDGE_ALLOW_EXEC=1, ARENA_BRIDGE_ALLOW_COMMANDS="cargo test;go build
 
 async function main() {
   const opts = defaults(parseArgs(process.argv.slice(2)))
+  if (opts.command === "--help" || opts.command === "-h") opts.help = true
   if (opts.help || !["once", "watch", "status", "ui"].includes(opts.command)) {
     if (opts.command && !opts.help) console.error(`unknown command: ${opts.command}\n`)
     help()

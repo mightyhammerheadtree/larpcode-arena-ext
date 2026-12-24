@@ -6,9 +6,7 @@
   "license": "MIT",
   "bin": {
     "arena-bridge": "src/bridge.mjs",
-    "arena-new-task": "src/new-task.mjs",
-    "arena-proxy": "src/arena-proxy.mjs",
-    "arena-web": "src/arena-web.mjs"
+    "arena-new-task": "src/new-task.mjs"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -24,5 +22,11 @@
     "arena",
     "bridge",
     "mcp-alternative"
-  ]
+  ],
+  "main": "./plugin/v2.js",
+  "exports": {
+    ".": "./plugin/v2.js",
+    "./server": "./plugin/v2.js",
+    "./plugin/v1": "./plugin/v1.js"
+  }
 }

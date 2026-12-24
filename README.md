@@ -30,7 +30,6 @@ extension registers three tools the model can call, plus an
 | `arena_status` | bridge config (`allowExec`, allowlist) + results of previous runs on this machine |
 | `arena_run_task` | execute a task bundle here: materialize embedded files into a clean run dir, run its command (`cargo build`, `go test`, …) if allowlisted, return logs / changed files / artifact paths |
 | `arena_new_task` | package a local directory into a bundle under `.arena/tasks/<id>.json` (auto-detects cargo/go/npm builds) to send back out |
-| `arena_chat` | (optional, needs Arena session configured) ask arena.ai directly using your signed-in session — see Token mode below |
 
 Gating env vars (read per call):
 
@@ -46,17 +45,37 @@ timeout-killed. See [docs/PROTOCOL.md](docs/PROTOCOL.md#security-model).
 
 ### Install the plugin
 
-**LarpCode (V2)** — clone this repo into your plugin directory, keeping the
-repo layout intact:
+This repo **is** the upload: it lives at
+`github.com/mightyhammerheadtree/larpcode-arena-ext` (merge the working
+branch into `main`, then install from Git — no npm publish needed).
 
-- Global: `~/.config/opencode/plugins/larpcode-arena-ext/`
-  (Windows: `%USERPROFILE%\.config\opencode\plugins\larpcode-arena-ext\`)
-- Or per-project: `<project>/.opencode/plugins/larpcode-arena-ext/`
-  (copy the whole repo in, so `plugin/v2.js` can reach `src/core.mjs`)
+**Route 1 — install from Git (recommended).** In your global
+`~/.config/opencode/opencode.jsonc` (V2 config key is `"plugins"`, plural;
+Windows: `%USERPROFILE%\.config\opencode\opencode.jsonc`):
+
+```json
+{
+  "plugins": ["github:mightyhammerheadtree/larpcode-arena-ext#main"]
+}
+```
+
+or from a terminal: `larpcode plugin add github:mightyhammerheadtree/larpcode-arena-ext#main`
+(upstream spelling: `opencode plugin add …`). `#main` follows the branch
+(updates checked on startup / every 24h); omit it to pin the installed
+version. The root `package.json` `exports` map points the loader at
+`plugin/v2.js`, and `../src/core.mjs` resolves inside the installed clone.
+
+**Route 2 — local directory clone.** Clone this repo keeping its layout
+intact into a discovered plugins directory — global
+`~/.config/opencode/plugins/larpcode-arena-ext/` or per-project
+`<project>/.opencode/plugins/larpcode-arena-ext/` — or reference any clone
+by path/`file://…` directory in `"plugins"` (local entries must be
+*directories*, not single files). This is also how you test unmerged
+branches: clone, checkout the branch, point LarpCode at it.
 
 …then restart LarpCode and ask it: *"arena_status"*. The bundled skill and
-tools should appear; if your build loads plugins from a Git URL instead,
-point it at this repo and use `plugin/v2.js` as the server entrypoint.
+the three `arena_*` tools should appear. (Desktop builds also list plugins
+under Settings → Extensions → Plugins.)
 
 **Classic OpenCode (V1)** — same clone, entrypoint is `plugin/v1.js`
 (point `opencode.json`'s `plugin` array at it, or drop the repo in a
@@ -120,11 +139,9 @@ files (UI transport).
 Zero runtime dependencies. Node ≥ 20 (22+ recommended, like larpview).
 
 ```sh
-npm test     # 20 tests: validation, allowlist, executor, plugin tools,
+npm test     # 14 tests: validation, allowlist, executor, plugin tools,
              # git-transport full loop, HTTPS poll vs mock relay, web UI,
-             # arena-web sign-in/chunking/401-refresh + proxy (mock arena.ai)
 node src/bridge.mjs --help
-node src/arena-web.mjs check   # token-mode session diagnostics (no secrets printed)
 node src/new-task.mjs --help   # (flags documented at top of file)
 ```
 

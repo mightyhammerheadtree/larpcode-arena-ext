@@ -121,35 +121,6 @@ export async function arenaNewTask(input, workDir) {
   ].filter(Boolean).join("\n")
 }
 
-export async function arenaChat(input) {
-  let mod
-  try {
-    mod = await import("../src/arena-web.mjs")
-  } catch (e) {
-    return `arena_chat unavailable: could not load arena-web client (${e.message})`
-  }
-  const client = mod.createClient()
-  if (!client.authSource()) {
-    return [
-      "arena_chat is not configured on this machine (no Arena session).",
-      "Set ARENA_EMAIL + ARENA_PASSWORD, or ARENA_COOKIE (raw Cookie header incl. both arena-auth-prod-v1.0 and .1 chunks),",
-      `or write ${mod.credentialsPath()} — see README "Token mode". NEVER paste credentials into this chat.`,
-    ].join("\n")
-  }
-  try {
-    const out = await client.chat({
-      messages: [
-        ...(input.system ? [{ role: "system", content: input.system }] : []),
-        { role: "user", content: input.prompt },
-      ],
-      model: input.model || process.env.ARENA_MODEL || undefined,
-    })
-    return `[arena-web via ${out.model}]${out.reasoning ? `\n(reasoning omitted: ${out.reasoning.length} chars)` : ""}\n\n${out.text}`
-  } catch (e) {
-    return `arena_chat failed: ${e.message}\nRun \`node src/arena-web.mjs check\` for diagnostics (it prints no secrets).`
-  }
-}
-
 export const TOOL_DEFS = [
   {
     name: "arena_status",

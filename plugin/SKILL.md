@@ -27,12 +27,6 @@ no Arena API key and no arena.ai account token involved anywhere.
   changed source files, and artifact paths (e.g. `target/release/<bin>`).
   Statuses: `ok`, `failed`, `blocked` (execution disabled),
   `rejected` (not allowlisted), `plan`.
-- `arena_chat` — (optional, only if the user configured an Arena session
-  via env/credentials file) ask arena.ai directly from inside this
-  session for a second opinion. Stateless chat, no attachments/tools.
-  If it reports "not configured", tell the user to set
-  ARENA_EMAIL/ARENA_PASSWORD or ARENA_COOKIE themselves — never ask them
-  to paste credentials into the chat.
 - `arena_new_task` — package a local directory into a bundle under
   `.arena/tasks/<id>.json` (auto-detects `cargo build --release` from
   Cargo.toml, `go build ./...` from go.mod, `npm test` from package.json)
