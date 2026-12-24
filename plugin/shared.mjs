@@ -14,16 +14,39 @@ import {
   BUNDLE_VERSION,
 } from "../src/core.mjs"
 
+// Plugin options from the config entry, e.g.
+//   { "package": "github:mightyhammerheadtree/larpcode-arena-ext#main",
+//     "options": { "allowExec": true, "allowCommands": ["cargo test", "go build"], "repo": "https://…" } }
+// Wrappers call setPluginOptions(ctx.options) at setup. Env vars remain as
+// fallback (options win when present). This is what makes the plugin usable
+// from the LarpCode desktop app without setting OS environment variables.
+let pluginOptions = {}
+export function setPluginOptions(o = {}) {
+  pluginOptions = o && typeof o === "object" ? o : {}
+}
+
 function config() {
   const allowlist = []
-  const raw = process.env.ARENA_BRIDGE_ALLOW_COMMANDS ?? ""
-  for (const s of raw.split(";").map((x) => x.trim()).filter(Boolean)) {
-    try { allowlist.push(parseAllowCommand(s)) } catch {}
+  const optCmds = pluginOptions.allowCommands ?? pluginOptions.allowCommand
+  if (Array.isArray(optCmds) && optCmds.length) {
+    for (const c of optCmds) {
+      try { allowlist.push(Array.isArray(c) ? c : parseAllowCommand(String(c))) } catch {}
+    }
+  } else {
+    const raw = process.env.ARENA_BRIDGE_ALLOW_COMMANDS ?? ""
+    for (const s of raw.split(";").map((x) => x.trim()).filter(Boolean)) {
+      try { allowlist.push(parseAllowCommand(s)) } catch {}
+    }
   }
   return {
-    allowExec: process.env.ARENA_BRIDGE_ALLOW_EXEC === "1",
+    allowExec: pluginOptions.allowExec ?? process.env.ARENA_BRIDGE_ALLOW_EXEC === "1",
     allowlist,
-    agentBin: process.env.ARENA_BRIDGE_AGENT_BIN ?? "larpcode",
+    agentBin: pluginOptions.agentBin ?? process.env.ARENA_BRIDGE_AGENT_BIN ?? "larpcode",
+    repo: pluginOptions.repo ?? process.env.ARENA_BRIDGE_REPO ?? null,
+    workDir: pluginOptions.workDir ?? null,
+    tasksBranch: pluginOptions.tasksBranch ?? null,
+    resultsBranch: pluginOptions.resultsBranch ?? null,
+    reportBlocked: pluginOptions.reportBlocked ?? process.env.ARENA_BRIDGE_REPORT_BLOCKED === "1",
   }
 }
 
@@ -60,6 +83,46 @@ export async function arenaStatus(workDir) {
   return lines.join("\n")
 }
 
+export async function arenaBridgeOnce(input, workDir) {
+  const cfg = config()
+  const repo = input?.repo || cfg.repo
+  if (!repo) {
+    return [
+      "arena_bridge_once needs a git repo URL/path (tasks branch `.arena/tasks/*.json` → results branch).",
+      'Pass it as the `repo` argument, e.g. repo="https://github.com/you/repo.git",',
+      'or set options.repo in opencode.json / env ARENA_BRIDGE_REPO.',
+    ].join("\n")
+  }
+  const bridgeWork = cfg.workDir ? path.resolve(workDir, cfg.workDir) : path.join(workDir, ".arena-bridge")
+  const lines = []
+  let gitPass
+  try {
+    ;({ gitPass } = await import("../src/git-transport.mjs"))
+  } catch (e) {
+    return `arena_bridge_once unavailable: could not load git transport (${e.message}). Is git installed and on PATH?`
+  }
+  try {
+    const res = await gitPass({
+      repo,
+      workDir: bridgeWork,
+      runsDir: runsDirFor(workDir),
+      allowlist: cfg.allowlist,
+      allowExec: cfg.allowExec,
+      agentBin: cfg.agentBin,
+      tasksBranch: input?.tasks_branch || cfg.tasksBranch || "arena/tasks",
+      resultsBranch: input?.results_branch || cfg.resultsBranch || "arena/results",
+      reportBlocked: cfg.reportBlocked,
+      log: (m) => lines.push(String(m)),
+    })
+    lines.push(`arena_bridge_once: ${res.ran} result(s) pushed${res.results.length ? `; attempted: ${res.results.map((r) => `${r.id}=${r.status}`).join(", ")}` : "; no pending tasks"}`)
+  } catch (e) {
+    lines.push(`arena_bridge_once failed: ${e.message}`)
+  }
+  lines.push("--- arena_status ---")
+  lines.push(await arenaStatus(workDir))
+  return lines.join("\n")
+}
+
 export async function arenaRunTask(taskJson, workDir) {
   const task = parseTaskJson(taskJson)
   const cfg = config()
@@ -82,8 +145,8 @@ export async function arenaRunTask(taskJson, workDir) {
   }
   if (result.stderr) lines.push("--- stderr ---\n" + tail(result.stderr))
   if (result.stdout) lines.push("--- stdout ---\n" + tail(result.stdout))
-  if (result.status === "blocked") lines.push("hint: start the host with ARENA_BRIDGE_ALLOW_EXEC=1 to execute.")
-  if (result.status === "rejected") lines.push(`hint: add the command to ARENA_BRIDGE_ALLOW_COMMANDS (semicolon-separated prefixes).`)
+  if (result.status === "blocked") lines.push('hint: set plugin option "allowExec": true in opencode.json, or env ARENA_BRIDGE_ALLOW_EXEC=1, then restart the host.')
+  if (result.status === "rejected") lines.push(`hint: add the command to plugin option allowCommands or env ARENA_BRIDGE_ALLOW_COMMANDS (argv prefixes).`)
   return lines.join("\n")
 }
 
@@ -122,6 +185,22 @@ export async function arenaNewTask(input, workDir) {
 }
 
 export const TOOL_DEFS = [
+  {
+    name: "arena_bridge_once",
+    description:
+      "Fetch pending task bundles from a git repo's tasks branch (default arena/tasks, .arena/tasks/*.json), execute them on this machine (compile/test enlistment from an Arena-side agent), and push results + artifacts back to the results branch. This is the one-call 'pick up work from Arena' command — no separate CLI needed. Repo comes from the argument, plugin options.repo, or env ARENA_BRIDGE_REPO. Execution still gated by allowExec + allowlist (see arena_status).",
+    input: {
+      type: "object",
+      properties: {
+        repo: { type: "string", description: "Git remote URL or local path of the repo carrying .arena/tasks/*.json" },
+        tasks_branch: { type: "string" },
+        results_branch: { type: "string" },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    run: (input, workDir) => arenaBridgeOnce(input, workDir),
+  },
   {
     name: "arena_status",
     description:

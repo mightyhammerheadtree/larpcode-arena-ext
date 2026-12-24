@@ -13,7 +13,6 @@
 // Execution is OFF unless --allow-exec is passed, and shell/build commands
 // must additionally match the --allow-command allowlist. See README.md.
 
-import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import http from "node:http"
 import path from "node:path"
@@ -21,12 +20,12 @@ import { fileURLToPath } from "node:url"
 import {
   executeTask,
   serializeResult,
-  renderResultMd,
   parseAllowCommand,
   parseTaskJson,
   validateTask,
   BUNDLE_ARTIFACT_CAP,
 } from "./core.mjs"
+import { gitPass as gitTransportPass, gitStatusList } from "./git-transport.mjs"
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -100,142 +99,19 @@ function execOpts(opts) {
 const log = (...a) => console.log("[arena-bridge]", ...a)
 
 // ---------------------------------------------------------------------------
-// git transport (uses plumbing so no checkout juggling; results are pushed
-// as a tree built in a temporary index – the user's own checkout is untouched)
+// git transport (implementation in ./git-transport.mjs, shared with the plugin)
 // ---------------------------------------------------------------------------
 
-function git(args, { cwd, input, env } = {}) {
-  const r = spawnSync("git", args, {
-    cwd,
-    input,
-    env: { ...process.env, ...(env ?? {}) },
-    maxBuffer: 256 * 1024 * 1024,
+const gitPass = (opts) =>
+  gitTransportPass({
+    repo: opts.repo,
+    workDir: opts.workDir,
+    ...execOpts(opts),
+    tasksBranch: opts.tasksBranch,
+    resultsBranch: opts.resultsBranch,
+    reportBlocked: opts.reportBlocked,
+    log: (m) => log(m),
   })
-  if (r.status !== 0) {
-    const err = r.error ? r.error.message : (r.stderr?.toString("utf8") ?? "").trim()
-    throw new Error(`git ${args.join(" ")} failed: ${err}`)
-  }
-  return r.stdout
-}
-
-function gitOk(args, opts) {
-  try {
-    git(args, opts)
-    return true
-  } catch {
-    return false
-  }
-}
-
-function ensureClone(dir, repo) {
-  if (fs.existsSync(path.join(dir, ".git"))) {
-    git(["fetch", "--prune", "origin"], { cwd: dir })
-  } else {
-    fs.mkdirSync(path.dirname(dir), { recursive: true })
-    git(["clone", "--no-checkout", repo, dir], {})
-  }
-  return dir
-}
-
-function listTree(repoDir, ref, prefix) {
-  if (!gitOk(["rev-parse", "--verify", "--quiet", ref], { cwd: repoDir })) return []
-  const out = git(["ls-tree", "-r", "--name-only", ref, "--", prefix], { cwd: repoDir }).toString("utf8")
-  return out.split("\n").map((s) => s.trim()).filter(Boolean)
-}
-
-function showFile(repoDir, ref, p) {
-  return git(["show", `${ref}:${p}`], { cwd: repoDir })
-}
-
-async function gitPass(opts) {
-  const repoDir = ensureClone(path.join(opts.workDir, "clone"), opts.repo)
-  const tasksRef = `origin/${opts.tasksBranch}`
-  const resultsRef = `origin/${opts.resultsBranch}`
-  if (!gitOk(["rev-parse", "--verify", "--quiet", tasksRef], { cwd: repoDir })) {
-    log(`no tasks branch yet (${opts.tasksBranch}); nothing to do`)
-    return 0
-  }
-  const doneIds = new Set(
-    listTree(repoDir, resultsRef, ".arena/results")
-      .map((p) => p.split("/")[2])
-      .filter(Boolean),
-  )
-  const taskPaths = listTree(repoDir, tasksRef, ".arena/tasks").filter((p) => p.endsWith(".json"))
-  let ran = 0
-  for (const tp of taskPaths) {
-    let task
-    try {
-      task = parseTaskJson(showFile(repoDir, tasksRef, tp).toString("utf8"))
-    } catch (e) {
-      log(`skipping invalid task ${tp}: ${e.message}`)
-      continue
-    }
-    if (doneIds.has(task.id)) continue
-    log(`task ${task.id} (${task.mode})${task.command ? " " + task.command.join(" ") : ""}`)
-    const result = await executeTask(task, execOpts(opts))
-    log(`  -> ${result.status}${result.artifacts.length ? `, ${result.artifacts.length} artifact(s)` : ""}`)
-    if ((result.status === "blocked" || result.status === "rejected") && !opts.reportBlocked) {
-      // Default: do NOT mark the task done. The user can fix flags/allowlist
-      // and the same task runs again. Opt in with --report-blocked to write
-      // blocked/rejected results back (visible to the Arena side either way
-      // via `status` output locally).
-      log("  (not reported back; enable --allow-exec / fix allowlist, or pass --report-blocked)")
-      continue
-    }
-    pushResult(repoDir, opts, result)
-    ran++
-  }
-  return ran
-}
-
-function pushResult(repoDir, opts, result) {
-  const indexFile = path.join(opts.workDir, `index-${process.pid}.tmp`)
-  const env = { GIT_INDEX_FILE: indexFile }
-  const prefix = `.arena/results/${result.id}`
-  const upd = (buf, p) => {
-    const sha = git(["hash-object", "-w", "--stdin"], { cwd: repoDir, input: buf }).toString("utf8").trim()
-    git(["update-index", "--add", "--cacheinfo", `100644,${sha},${p}`], { cwd: repoDir, env })
-  }
-  try {
-    if (gitOk(["rev-parse", "--verify", "--quiet", `origin/${opts.resultsBranch}`], { cwd: repoDir })) {
-      git(["read-tree", `origin/${opts.resultsBranch}`], { cwd: repoDir, env })
-    } else if (fs.existsSync(indexFile)) {
-      fs.rmSync(indexFile)
-    }
-    upd(Buffer.from(JSON.stringify(serializeResult(result), null, 2) + "\n"), `${prefix}/result.json`)
-    upd(Buffer.from(renderResultMd(serializeResult(result))), `${prefix}/result.md`)
-    for (const a of result.artifacts) {
-      const buf = fs.readFileSync(a.localPath)
-      upd(buf, `${prefix}/artifacts/${a.path}`)
-    }
-    const tree = git(["write-tree"], { cwd: repoDir, env }).toString("utf8").trim()
-    const parentArgs = gitOk(["rev-parse", "--verify", "--quiet", `origin/${opts.resultsBranch}`], { cwd: repoDir })
-      ? ["-p", `origin/${opts.resultsBranch}`]
-      : []
-    const commit = git(
-      ["commit-tree", tree, ...parentArgs, "-m", `arena-bridge: result ${result.id} (${result.status})`],
-      { cwd: repoDir, env: { ...env, GIT_AUTHOR_NAME: "arena-bridge", GIT_AUTHOR_EMAIL: "arena-bridge@localhost", GIT_COMMITTER_NAME: "arena-bridge", GIT_COMMITTER_EMAIL: "arena-bridge@localhost" } },
-    ).toString("utf8").trim()
-    git(["push", "origin", `${commit}:refs/heads/${opts.resultsBranch}`], { cwd: repoDir })
-    log(`  pushed -> ${opts.resultsBranch}:${prefix}/`)
-  } finally {
-    if (fs.existsSync(indexFile)) fs.rmSync(indexFile)
-  }
-}
-
-async function gitStatus(opts) {
-  const repoDir = ensureClone(path.join(opts.workDir, "clone"), opts.repo)
-  const tasksRef = `origin/${opts.tasksBranch}`
-  const resultsRef = `origin/${opts.resultsBranch}`
-  const done = new Set(listTree(repoDir, resultsRef, ".arena/results").map((p) => p.split("/")[2]).filter(Boolean))
-  const tasks = listTree(repoDir, tasksRef, ".arena/tasks").filter((p) => p.endsWith(".json"))
-  for (const tp of tasks) {
-    let id = path.basename(tp, ".json")
-    try { id = parseTaskJson(showFile(repoDir, tasksRef, tp).toString("utf8")).id } catch {}
-    log(`${done.has(id) ? "done   " : "pending"} ${id}  (${tp})`)
-  }
-  if (!tasks.length) log("no tasks on branch (or branch does not exist yet)")
-}
 
 // ---------------------------------------------------------------------------
 // HTTPS poll transport:  GET  {pollUrl}/tasks            -> {tasks:[...]} | [...]
@@ -413,7 +289,9 @@ async function main() {
   const pass = transport === "git" ? gitPass : pollPass
   if (opts.command === "status") {
     if (transport !== "git") { console.error("status is only available for the git transport"); process.exit(2) }
-    await gitStatus(opts)
+    const rows = await gitStatusList({ repo: opts.repo, workDir: opts.workDir, tasksBranch: opts.tasksBranch, resultsBranch: opts.resultsBranch })
+    if (!rows.length) log("no tasks on branch (or branch does not exist yet)")
+    for (const r of rows) log(`${r.done ? "done   " : "pending"} ${r.id}  (${r.path})`)
     return
   }
   if (opts.command === "once") {

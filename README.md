@@ -22,21 +22,35 @@ Arena sandbox ──task bundle (main.rs + ["cargo","build","--release"])──�
 ## The extension (plugin) — start here
 
 Inside LarpCode (current builds speak the OpenCode V2 plugin API) the
-extension registers three tools the model can call, plus an
+extension registers four tools the model can call, plus an
 `arena-bridge` skill:
 
 | tool | what it does |
 | --- | --- |
-| `arena_status` | bridge config (`allowExec`, allowlist) + results of previous runs on this machine |
+| `arena_bridge_once` | pick up pending tasks from a git repo (`arena/tasks` → execute → push `arena/results`) — the Arena-enlistment entry point, no CLI needed |
+| `arena_status` | bridge config (`allowExec`, allowlist, repo) + results of previous runs on this machine |
 | `arena_run_task` | execute a task bundle here: materialize embedded files into a clean run dir, run its command (`cargo build`, `go test`, …) if allowlisted, return logs / changed files / artifact paths |
 | `arena_new_task` | package a local directory into a bundle under `.arena/tasks/<id>.json` (auto-detects cargo/go/npm builds) to send back out |
 
-Gating env vars (read per call):
+Gating is configured per plugin entry (recommended — works in the desktop
+app with no environment variables) or via env vars as fallback:
 
-```sh
-ARENA_BRIDGE_ALLOW_EXEC=1
-ARENA_BRIDGE_ALLOW_COMMANDS="cargo test;cargo build;go build;go test"
+```json
+{
+  "plugins": [{
+    "package": "github:mightyhammerheadtree/larpcode-arena-ext#main",
+    "options": {
+      "allowExec": true,
+      "allowCommands": ["cargo test", "cargo build", "go build", "go test"],
+      "repo": "https://github.com/you/your-repo.git"
+    }
+  }]
+}
 ```
+
+Env equivalents (read per call): `ARENA_BRIDGE_ALLOW_EXEC=1`,
+`ARENA_BRIDGE_ALLOW_COMMANDS="cargo test;cargo build;go build;go test"`,
+`ARENA_BRIDGE_REPO=…`.
 
 Without `ALLOW_EXEC=1` every run reports `blocked`; a command whose argv
 doesn't match an allowlist prefix reports `rejected` and nothing executes.
@@ -77,9 +91,20 @@ relaunch LarpCode (including its tray/background service) so it reloads:
 
 ```json
 {
-  "plugins": ["github:mightyhammerheadtree/larpcode-arena-ext#main"]
+  "plugins": [{
+    "package": "github:mightyhammerheadtree/larpcode-arena-ext#main",
+    "options": {
+      "allowExec": true,
+      "allowCommands": ["cargo build", "cargo test", "go build", "go test"],
+      "repo": "https://github.com/you/your-repo.git"
+    }
+  }]
 }
 ```
+
+(The bare-string form `"github:mightyhammerheadtree/larpcode-arena-ext#main"`
+also works, but then execution stays gated off until you add options/env —
+see the plugin section above.)
 
 or from a terminal: `larpcode plugin add github:mightyhammerheadtree/larpcode-arena-ext#main`
 (upstream spelling: `opencode plugin add …`). `#main` follows the branch
@@ -100,6 +125,26 @@ branches: clone, checkout the branch, point LarpCode at it.
 …then restart LarpCode and ask it: *"arena_status"*. The bundled skill and
 the three `arena_*` tools should appear. (Desktop builds also list plugins
 under Settings → Extensions → Plugins.)
+
+### Using it in LarpCode chat
+
+Once the plugin is listed (Settings → Extensions → Plugins), just talk to
+the model in a new chat — the tools are model-callable, there are no slash
+commands to memorize:
+
+- *"Run arena_status"* — shows gating config and past runs. Always start here.
+- *"Use arena_bridge_once on https://github.com/you/your-repo.git"* — fetches
+  pending Arena tasks from `arena/tasks`, compiles/tests them here, pushes
+  results + artifacts to `arena/results`. (If `options.repo` is set, just
+  say *"pick up pending arena tasks"*.)
+- *"Use arena_new_task to package C:\\path\\to\\my-rust-proj with detect,
+  then arena_run_task on it"* — bundles a local project and builds it here,
+  returning the binary path + log.
+- *"Run this bundle: <paste task JSON>"* — executes a bundle handed to you
+  by an Arena-side agent.
+
+If a run comes back `blocked`/`rejected`, `arena_status` shows which gate
+refused; adjust `options` in `opencode.json` and restart LarpCode.
 
 **Classic OpenCode (V1)** — same clone, entrypoint is `plugin/v1.js`
 (point `opencode.json`'s `plugin` array at it, or drop the repo in a
@@ -163,13 +208,14 @@ files (UI transport).
 Zero runtime dependencies. Node ≥ 20 (22+ recommended, like larpview).
 
 ```sh
-npm test     # 14 tests: validation, allowlist, executor, plugin tools,
+npm test     # 16 tests: validation, allowlist, executor, plugin tools,
              # git-transport full loop, HTTPS poll vs mock relay, web UI,
 node src/bridge.mjs --help
 node src/new-task.mjs --help   # (flags documented at top of file)
 ```
 
 Layout: `src/core.mjs` (bundles + executor, transport-free) ·
+`src/git-transport.mjs` (git tasks/results plumbing, shared by CLI + plugin) ·
 `src/bridge.mjs` (CLI: git/poll/UI transports) · `src/new-task.mjs` ·
 `plugin/v2.js` (LarpCode) · `plugin/v1.js` (classic OpenCode) ·
 `plugin/shared.mjs` (tool logic) · `docs/PROTOCOL.md` ·
