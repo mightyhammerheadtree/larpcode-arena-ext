@@ -61,7 +61,10 @@ upstream OpenCode, so on Windows the desktop app does *not* use
   `ai.larpcode.desktop`). Quickest way there: `Win+R` →
   `%APPDATA%\ai.larpcode.desktop\xdg\config\opencode` → Enter, then open
   `opencode.json` in Notepad/VS Code (run LarpCode once first if the folder
-  doesn't exist yet; create the file if it's missing).
+  doesn't exist yet; create the file if it's missing). If the folder contains only
+  `service-prod.json`, that's normal — that's the desktop service
+  registration, not config (leave it alone); `opencode.json` simply
+  hasn't been created yet.
 - **Linux/macOS CLI:** `~/.config/opencode/opencode.json` (or
   `$XDG_CONFIG_HOME/opencode/opencode.json` if you set it).
 - **Upstream OpenCode** (if you also run it): `~/.config/opencode/opencode.json`
