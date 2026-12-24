@@ -143,6 +143,15 @@ commands to memorize:
 - *"Run this bundle: <paste task JSON>"* — executes a bundle handed to you
   by an Arena-side agent.
 
+**Which repos can Arena put tasks on?** Any of yours — per project
+(`arena/tasks` branch on that project, the natural fit for Arena sessions,
+which can only push to their own repo) or one central mailbox repo for all
+projects (bundles are self-contained; results come back to the mailbox).
+LarpCode polls exactly the repos it's told: `options.repo` is the default
+for `arena_bridge_once`, and you can pass a different `repo` per call.
+There's no auto-discovery across your GitHub — see
+[docs/PROTOCOL.md](docs/PROTOCOL.md#which-repo-hosts-the-tasks).
+
 If a run comes back `blocked`/`rejected`, `arena_status` shows which gate
 refused; adjust `options` in `opencode.json` and restart LarpCode.
 
@@ -208,7 +217,7 @@ files (UI transport).
 Zero runtime dependencies. Node ≥ 20 (22+ recommended, like larpview).
 
 ```sh
-npm test     # 16 tests: validation, allowlist, executor, plugin tools,
+npm test     # 17 tests: validation, allowlist, executor, plugin tools,
              # git-transport full loop, HTTPS poll vs mock relay, web UI,
 node src/bridge.mjs --help
 node src/new-task.mjs --help   # (flags documented at top of file)

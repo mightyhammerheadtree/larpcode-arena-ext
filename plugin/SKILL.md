@@ -22,8 +22,9 @@ no Arena API key and no arena.ai account token involved anywhere.
   fetches `.arena/tasks/*.json` from the tasks branch, executes them
   here, pushes results + artifacts to the results branch. This is the
   "enlist this machine from Arena" entry point inside LarpCode — no
-  separate CLI needed. Repo: argument, `options.repo`, or
-  `ARENA_BRIDGE_REPO`.
+  separate CLI needed. Repo: argument, `options.repo` (default), or
+  `ARENA_BRIDGE_REPO` — pass a different repo per call to service many
+  projects from one LarpCode; each repo is polled only when named.
 - `arena_run_task` — execute a task bundle JSON here. Files are
   materialized into a clean run dir (`.arena-bridge/runs/<id>/src`),
   the command runs **only** if execution is enabled (plugin option
