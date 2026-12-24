@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "demo-node-compile",
+  "title": "demo-node-compile",
+  "mode": "build",
+  "command": [
+    "node",
+    "build.mjs"
+  ],
+  "timeout": 600,
+  "startedAt": "2026-12-24T16:15:16.659Z",
+  "finishedAt": "2026-12-24T16:15:16.705Z",
+  "durationMs": 35,
+  "exitCode": 0,
+  "stdout": "build ok: dist/hello.mjs\n",
+  "stderr": "",
+  "artifacts": [
+    {
+      "path": "dist/hello.mjs",
+      "size": 71,
+      "sha256": "cf23be31c34360e1f5d6c5533bf8ba0d72c3b7a620250874902d1dee6381a14b",
+      "data": "Y29uc29sZS5sb2coImhlbGxvIGZyb20gdGhlIGxvY2FsIG1hY2hpbmUgKGNvbXBpbGVkIGJ5IGFyZW5hLWJyaWRnZSkiKQo=",
+      "encoding": "base64"
+    },
+    {
+      "path": "dist/out.txt",
+      "size": 26,
+      "sha256": "c9ddee46aac90a19c03132ca93820b970bb4d7ba06458e969668ac600fbb51e2",
+      "data": "Y29tcGlsZWQtYnktbG9jYWwtbWFjaGluZQo=",
+      "encoding": "base64"
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": "dist/hello.mjs",
+      "sha256": "cf23be31c34360e1f5d6c5533bf8ba0d72c3b7a620250874902d1dee6381a14b",
+      "size": 71,
+      "data": "Y29uc29sZS5sb2coImhlbGxvIGZyb20gdGhlIGxvY2FsIG1hY2hpbmUgKGNvbXBpbGVkIGJ5IGFyZW5hLWJyaWRnZSkiKQo=",
+      "encoding": "base64",
+      "deleted": false
+    },
+    {
+      "path": "dist/out.txt",
+      "sha256": "c9ddee46aac90a19c03132ca93820b970bb4d7ba06458e969668ac600fbb51e2",
+      "size": 26,
+      "data": "Y29tcGlsZWQtYnktbG9jYWwtbWFjaGluZQo=",
+      "encoding": "base64",
+      "deleted": false
+    }
+  ],
+  "filesWritten": [
+    "build.mjs",
+    "src/hello.mjs"
+  ],
+  "status": "ok"
+}
